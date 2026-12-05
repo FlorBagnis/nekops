@@ -74,7 +74,6 @@
       transition: background 0.2s, color 0.2s;
     }
 
-    /* Header */
     header {
       position: sticky;
       top: 0;
@@ -191,7 +190,6 @@
     .btn-danger { color: var(--danger); }
     .btn-danger:hover { border-color: var(--danger); color: var(--danger); }
 
-    /* Navigation Tabs */
     .tabs {
       max-width: 1440px;
       margin: 16px auto 0;
@@ -218,14 +216,7 @@
       border-color: var(--accent);
       color: #fff;
     }
-    .badge-count {
-      background: rgba(0,0,0,0.15);
-      padding: 1px 7px;
-      border-radius: 999px;
-      font-size: 11px;
-    }
 
-    /* Main Layout */
     main {
       max-width: 1440px;
       margin: 14px auto 40px;
@@ -267,7 +258,6 @@
       gap: 8px;
     }
 
-    /* Drop / Paste zone */
     .paste-zone {
       border: 2px dashed var(--accent);
       background: var(--accent-soft);
@@ -372,7 +362,6 @@
       color: #fff;
     }
 
-    /* Outputs */
     .output-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -441,7 +430,6 @@
       margin-bottom: 12px;
     }
 
-    /* Guides Manager */
     .guides-layout {
       display: grid;
       grid-template-columns: 320px 1fr;
@@ -475,7 +463,6 @@
     .guide-item-title { font-size: 13px; font-weight: 800; }
     .guide-item-cat { font-size: 11px; color: var(--text-muted); }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -835,7 +822,7 @@ Contactos:
 1. Horario de referencia:
 - Trello y automatizaciones se rigen por hora de ESPAÑA (00:00h España = 20:00h Argentina en invierno [oct-mar], o 19:00h Argentina en verano [mar-oct]).
 - NUNCA dejar vencimientos en sábado ni domingo. Si se graba recogida jueves -> mover vencimiento manual a lunes; si se graba viernes -> mover manual a martes.
-- Comentarios Trello: siempre empiezan con "+N" (días naturales desde hoy en España) seguido de descripción clara de qué se hizo y qué hacer al vencer (ej: "+3 En tránsito con Ontime..., volvemos a controlar el lunes 07/12"). No pegar resúmenes de IA ni correos enteros en Trello.
+- Comentarios Trello: siempre empiezan con "+N" (días naturales desde hoy en España) seguido de descripción breve de qué se hizo y qué hacer al vencer (ej: "+3 En tránsito con Ontime..., volvemos a controlar el lunes 07/12"). No pegar resúmenes de IA ni correos enteros en Trello.
 - Para revisar hoy sin que venza: "+0 motivo". Al preguntar al proveedor: mover a día siguiente "+1". En tránsito con seguimiento: revisar cada 2 días hábiles. Esperando respuesta cliente: máx 4 días.
 2. Título de tarjeta Trello (NO romper guiones):
 ID - Cliente - Ref - Carrier - Total cliente - MDF sin IVA € - Días - Fecha gestión - Fecha entrega (d/m/202X) - conta
@@ -1019,7 +1006,7 @@ UPS:
 let guides = JSON.parse(localStorage.getItem('nekoops_guides') || 'null') || DEFAULT_GUIDES;
 let historyLog = JSON.parse(localStorage.getItem('nekoops_history') || '[]');
 let selectedGuideIds = new Set(guides.map(g => g.id));
-let pastedImages = []; // { mimeType, dataUrl, base64 }
+let pastedImages = [];
 
 function saveGuidesToStorage() {
   localStorage.setItem('nekoops_guides', JSON.stringify(guides));
@@ -1055,18 +1042,17 @@ function updateClocksAndCalendar() {
   document.getElementById('clock-es').textContent = esTime;
   document.getElementById('clock-ar').textContent = arTime;
 
-  // Calcular fecha actual en España para saber el +N hacia el próximo día hábil
   const esParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/Madrid',
     year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(now).split('-');
   const esDate = new Date(Number(esParts[0]), Number(esParts[1]) - 1, Number(esParts[2]));
-  const dow = esDate.getDay(); // 0=Dom, 1=Lun, ..., 5=Vie, 6=Sab
+  const dow = esDate.getDay();
 
   let plusDays = 1;
-  if (dow === 5) plusDays = 3; // Viernes -> Lunes (+3)
-  else if (dow === 6) plusDays = 2; // Sábado -> Lunes (+2)
-  else if (dow === 0) plusDays = 1; // Domingo -> Lunes (+1)
+  if (dow === 5) plusDays = 3;
+  else if (dow === 6) plusDays = 2;
+  else if (dow === 0) plusDays = 1;
 
   const nextBiz = new Date(esDate);
   nextBiz.setDate(esDate.getDate() + plusDays);
@@ -1329,18 +1315,14 @@ async function analyzeWithGemini() {
   btn.disabled = true;
   btn.innerHTML = '<span class="loader"></span> Analizando guías y capturas...';
 
-  // Construir contexto con las guías seleccionadas
   let activeGuides = guides.filter(g => selectedGuideIds.has(g.id));
   if (priorityGuideId !== 'auto') {
     const prio = guides.find(g => g.id === priorityGuideId);
     if (prio) activeGuides = [prio, ...activeGuides.filter(g => g.id !== prio.id)];
   }
   const guidesContext = activeGuides
-    .map(g => `=== GUÍA: ${g.title} (${g.category}) ===
-${g.content}`)
-    .join('
-
-');
+    .map(g => `=== GUÍA: ${g.title} (${g.category}) ===\n${g.content}`)
+    .join('\n\n');
 
   const now = new Date();
   const esDateTime = new Intl.DateTimeFormat('es-ES', {
@@ -1382,12 +1364,9 @@ DEVUELVE EXCLUSIVAMENTE UN OBJETO JSON VÁLIDO (sin markdown ni bloques \`\`\`js
 
   const parts = [];
   if (userPrompt) {
-    parts.push({ text: `Escenario seleccionado: ${scenario}
-Consulta/Texto del usuario:
-${userPrompt}` });
+    parts.push({ text: `Escenario seleccionado: ${scenario}\nConsulta/Texto del usuario:\n${userPrompt}` });
   } else {
-    parts.push({ text: `Escenario seleccionado: ${scenario}
-Analizá las capturas adjuntas y decime qué tengo que hacer paso a paso, el comentario para Trello con +N, el título actualizado si corresponde y el mensaje/nota para HelpDesk.` });
+    parts.push({ text: `Escenario seleccionado: ${scenario}\nAnalizá las capturas adjuntas y decime qué tengo que hacer paso a paso, el comentario para Trello con +N, el título actualizado si corresponde y el mensaje/nota para HelpDesk.` });
   }
 
   pastedImages.forEach(img => {
@@ -1479,6 +1458,8 @@ document.getElementById('btn-demo').addEventListener('click', () => {
   document.getElementById('user-prompt').value = 'Pedido PT-PT-00782748 - João Granate - NMYHNWGQN - PCEIBERICA THEM. El proveedor PCE Ibérica envió confirmación ABES2606348 por 1x PCE-ECT 50 a 97,43 € sin IVA (portes gratis, Chrono Europa, plazo 1-2 días). Hoy es viernes.';
   renderResults({
     detected_summary: 'PT-PT-00782748 · João Granate · PCEIBERICA THEM · Confirmación recibida',
+    guides_used: ['Gestión de Pedidos, Trello, Horarios y HabiTime', 'HelpDesk, Etiquetas, Workflows y Plantillas'],
+    missing_guide_alert: 'Guía particular de PCE Ibérica (no cargada aún)',
     steps: [
       'Verificar en el PDF ABES2606348 que dirección en Lisboa, referencia PCE-ECT 50 (1 ud.) e importe neto sin IVA (97,43 €) coincidan con PrestaShop.',
       'Actualizar el título de la tarjeta en Trello reemplazando "mdf sin IVA €" por "97.43€" y anotando "ABES2606348" en conta.',
