@@ -660,6 +660,37 @@ textarea{font-family:var(--font-sans)}
 ::-webkit-scrollbar-thumb{background:linear-gradient(var(--accent),var(--accent-2));border-radius:999px;border:2px solid transparent;background-clip:padding-box}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* cargador de importación */
+.loader-overlay{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.loader-overlay.open{display:flex}
+.loader-card{width:100%;max-width:420px;text-align:center;background:var(--surface-solid);border:1.5px solid var(--accent);border-radius:28px;padding:26px 24px;box-shadow:var(--glow)}
+.loader-title{font-weight:700;font-size:16px;margin-bottom:4px}
+.loader-detail{font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted);margin-bottom:16px;min-height:1.4em;word-break:break-all}
+.progress{height:14px;border-radius:999px;background:var(--accent-soft);border:1.5px solid var(--border);overflow:hidden}
+.progress-bar{height:100%;width:0;border-radius:999px;transition:width .2s ease;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.28) 0 8px,transparent 8px 16px),linear-gradient(90deg,var(--accent),var(--accent-2));
+  background-size:32px 32px,100% 100%;animation:stripes 1s linear infinite}
+@keyframes stripes{to{background-position:32px 0,0 0}}
+.loader-pct{margin-top:8px;font-family:var(--font-mono);font-weight:700;font-size:12px;color:var(--accent)}
+
+/* selección múltiple al importar */
+.modal-wide{max-width:780px;max-height:90vh;display:flex;flex-direction:column}
+.import-all{display:flex;align-items:center;gap:9px;margin:0 0 8px;padding:8px 12px;border:1.5px solid var(--border);border-radius:14px;background:var(--surface-2);cursor:pointer;font-family:var(--font-sans);font-size:13px;text-transform:none;letter-spacing:0;color:var(--text)}
+.import-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:80px;padding-right:4px}
+.import-row{display:grid;grid-template-columns:auto 1fr 190px;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--border);border-radius:16px;background:var(--surface-2);transition:.15s}
+.import-row.on{border-color:var(--accent);background:linear-gradient(90deg,var(--accent-soft),transparent)}
+.import-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)}
+.badge{padding:1px 8px;border-radius:999px;font-weight:700;font-size:10px;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.badge.upd{background:rgba(217,119,6,.14);color:var(--warning);border-color:rgba(217,119,6,.4)}
+.import-errors{margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(220,38,38,.1);border:1.5px solid var(--danger);color:var(--danger);font-size:12px;font-weight:700}
+.import-all input,.import-row input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid var(--accent);border-radius:7px;background:transparent;display:grid;place-content:center;flex:none;cursor:pointer;padding:0}
+.import-all input:checked,.import-row input[type="checkbox"]:checked{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent}
+.import-all input:checked::after,.import-row input[type="checkbox"]:checked::after{content:"";width:10px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.import-all input:indeterminate{background:var(--accent-soft)}
+.import-all input:indeterminate::after{content:"";width:10px;height:2.5px;background:var(--accent);border-radius:2px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:640px){.import-row{grid-template-columns:auto 1fr}.import-row select{grid-column:1 / -1}}
 </style>
 </head>
 <body>
@@ -922,6 +953,38 @@ textarea{font-family:var(--font-sans)}
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button class="btn" id="btn-cancel-api">Cancelar</button>
       <button class="btn btn-primary" id="btn-save-api">Guardar Configuración</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- CARGADOR DE IMPORTACIÓN -->
+<div class="loader-overlay" id="loader-overlay" role="status" aria-live="polite">
+  <div class="loader-card">
+    <svg class="ico big" aria-hidden="true"><use href="#i-cat"/></svg>
+    <div class="loader-title" id="loader-title">Cargando guías a la app</div>
+    <div class="loader-detail" id="loader-detail">—</div>
+    <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+    <div class="loader-pct" id="loader-pct">0%</div>
+  </div>
+</div>
+
+<!-- MODAL: SELECCIONAR GUÍAS A GUARDAR -->
+<div class="modal-backdrop" id="import-modal">
+  <div class="modal modal-wide">
+    <div class="card-header">
+      <div class="card-title"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Guías listas para guardar</div>
+      <button class="btn" id="btn-import-close" title="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
+      Elegí cuáles querés guardar. Podés cambiar el nombre y la categoría de cada una antes de guardar.
+    </p>
+    <label class="import-all"><input type="checkbox" id="import-select-all" /> <span id="import-all-label">Seleccionar todas</span></label>
+    <div class="import-list" id="import-list"></div>
+    <div id="import-errors" class="import-errors" style="display:none;"></div>
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap;">
+      <button class="btn" id="btn-import-cancel">Cancelar</button>
+      <button class="btn btn-primary" id="btn-import-save"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg> <span id="import-save-label">Guardar seleccionadas</span></button>
     </div>
   </div>
 </div>
@@ -1440,7 +1503,7 @@ async function ensurePdfWorker() {
   pdfWorkerReady = true;
 }
 
-async function extractTextFromFile(file) {
+async function extractTextFromFile(file, onProgress) {
   const name = file.name.toLowerCase();
   const ext = name.includes('.') ? name.split('.').pop() : '';
 
@@ -1451,6 +1514,7 @@ async function extractTextFromFile(file) {
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
     let out = '';
     for (let p = 1; p <= pdf.numPages; p++) {
+      if (onProgress) onProgress(p, pdf.numPages);
       const page = await pdf.getPage(p);
       const content = await page.getTextContent();
       let pageText = '';
@@ -1489,59 +1553,222 @@ async function extractTextFromFile(file) {
   return text.trim();
 }
 
-// ---------- Importación de guías ----------
+// ---------- Importación de guías (con cargador y selección múltiple) ----------
+let stagedGuides = [];
+let stageCounter = 0;
+const GUIDE_CATEGORIES = ['Distribuidor', 'Transporte', 'Procedimiento', 'Plantillas'];
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+function showLoader(title, detail, pct) {
+  document.getElementById('loader-overlay').classList.add('open');
+  setLoader(title, detail, pct);
+}
+function setLoader(title, detail, pct) {
+  const v = Math.max(0, Math.min(100, Math.round(pct || 0)));
+  document.getElementById('loader-title').textContent = title;
+  document.getElementById('loader-detail').textContent = detail || '';
+  document.getElementById('progress-bar').style.width = v + '%';
+  document.getElementById('loader-pct').textContent = v + '%';
+}
+function hideLoader() {
+  document.getElementById('loader-overlay').classList.remove('open');
+}
+
 document.getElementById('import-guides-input').addEventListener('change', async e => {
   const files = Array.from(e.target.files);
   e.target.value = '';
   if (!files.length) return;
 
-  const isJson = f => f.name.toLowerCase().endsWith('.json');
-  // Los JSON van primero para que no pisen las guías agregadas después
-  files.sort((a, b) => Number(isJson(b)) - Number(isJson(a)));
+  stagedGuides = [];
+  const errors = [];
+  const total = files.length;
+  showLoader('Cargando guías a la app', 'Preparando archivos...', 0);
+  await tick();
 
-  showToast('⏳ Leyendo archivos...');
-  let added = 0, jsonLoaded = 0, errors = 0, lastId = null;
-  const errorNames = [];
-
-  for (const file of files) {
+  for (let i = 0; i < total; i++) {
+    const file = files[i];
+    const base = (i / total) * 100;
+    const label = `Leyendo archivo ${i + 1} de ${total}`;
+    setLoader(label, file.name, base);
+    await tick();
     try {
-      if (isJson(file)) {
+      if (file.name.toLowerCase().endsWith('.json')) {
         const imported = JSON.parse(await file.text());
         if (!Array.isArray(imported)) throw new Error('JSON inválido');
-        guides = imported;
-        selectedGuideIds = new Set(guides.map(g => g.id));
-        jsonLoaded = imported.length;
+        let ok = 0;
+        imported.forEach(g => {
+          if (g && g.title && g.content) {
+            stagedGuides.push({
+              id: g.id || ('guide-' + Date.now() + '-' + (stageCounter++)),
+              title: String(g.title),
+              category: GUIDE_CATEGORIES.includes(g.category) ? g.category : 'Procedimiento',
+              keywords: g.keywords || '',
+              content: String(g.content),
+              source: file.name,
+              selected: true
+            });
+            ok++;
+          }
+        });
+        if (!ok) throw new Error('el JSON no tiene guías con título y contenido');
       } else {
-        const text = await extractTextFromFile(file);
+        const text = await extractTextFromFile(file, (pg, n) => {
+          setLoader(label, `${file.name} · página ${pg} de ${n}`, base + (pg / n) * (100 / total) * 0.95);
+        });
         if (!text) throw new Error('Archivo vacío');
         const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
         const keywords = title.toLowerCase().split(/\s+/).filter(w => w.length > 2).join(', ');
-        const id = 'guide-' + Date.now() + '-' + added;
-        guides.unshift({ id, title, category: 'Procedimiento', keywords, content: text });
-        selectedGuideIds.add(id);
-        lastId = id;
-        added++;
+        stagedGuides.push({
+          id: 'guide-' + Date.now() + '-' + (stageCounter++),
+          title, category: 'Procedimiento', keywords, content: text,
+          source: file.name, selected: true
+        });
       }
     } catch (err) {
       console.error(file.name, err);
-      errorNames.push(`${file.name} (${err.message})`);
-      errors++;
+      errors.push(`${file.name} (${err.message})`);
     }
+    setLoader(label, file.name, ((i + 1) / total) * 100);
+    await tick();
   }
+
+  setLoader('¡Listo!', `${stagedGuides.length} guía${stagedGuides.length === 1 ? '' : 's'} leída${stagedGuides.length === 1 ? '' : 's'}`, 100);
+  await new Promise(r => setTimeout(r, 450));
+  hideLoader();
+
+  if (!stagedGuides.length) {
+    showToast('No se pudo leer ningún archivo: ' + errors.join('; '));
+    return;
+  }
+  renderImportModal(errors);
+  document.getElementById('import-modal').classList.add('open');
+});
+
+function renderImportModal(errors) {
+  const list = document.getElementById('import-list');
+  list.innerHTML = '';
+  stagedGuides.forEach(g => {
+    const exists = guides.some(x => x.id === g.id);
+    const row = document.createElement('div');
+    row.className = 'import-row' + (g.selected ? ' on' : '');
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = g.selected;
+    cb.addEventListener('change', () => {
+      g.selected = cb.checked;
+      row.classList.toggle('on', g.selected);
+      updateImportControls();
+    });
+
+    const main = document.createElement('div');
+    const title = document.createElement('input');
+    title.type = 'text';
+    title.value = g.title;
+    title.addEventListener('input', () => { g.title = title.value; });
+    const meta = document.createElement('div');
+    meta.className = 'import-meta';
+    const badge = document.createElement('span');
+    badge.className = 'badge' + (exists ? ' upd' : '');
+    badge.textContent = exists ? 'Actualiza una guía existente' : 'Nueva';
+    const info = document.createElement('span');
+    info.textContent = `${g.source} · ${Math.round(g.content.length / 100) / 10}k caracteres`;
+    meta.append(badge, info);
+    main.append(title, meta);
+
+    const sel = document.createElement('select');
+    GUIDE_CATEGORIES.forEach(c => {
+      const o = document.createElement('option');
+      o.value = c; o.textContent = c;
+      sel.appendChild(o);
+    });
+    sel.value = g.category;
+    sel.addEventListener('change', () => { g.category = sel.value; });
+
+    row.append(cb, main, sel);
+    list.appendChild(row);
+  });
+
+  const errBox = document.getElementById('import-errors');
+  if (errors && errors.length) {
+    errBox.style.display = 'block';
+    errBox.textContent = 'No se pudieron leer: ' + errors.join('; ');
+  } else {
+    errBox.style.display = 'none';
+    errBox.textContent = '';
+  }
+  updateImportControls();
+}
+
+function updateImportControls() {
+  const n = stagedGuides.filter(g => g.selected).length;
+  const all = document.getElementById('import-select-all');
+  all.checked = n === stagedGuides.length && n > 0;
+  all.indeterminate = n > 0 && n < stagedGuides.length;
+  document.getElementById('import-all-label').textContent =
+    n === stagedGuides.length ? `Todas seleccionadas (${n})` : `Seleccionar todas (${n} de ${stagedGuides.length})`;
+  const saveBtn = document.getElementById('btn-import-save');
+  saveBtn.disabled = n === 0;
+  document.getElementById('import-save-label').textContent =
+    n === stagedGuides.length ? `Guardar todas (${n})` : `Guardar seleccionadas (${n})`;
+}
+
+document.getElementById('import-select-all').addEventListener('change', e => {
+  stagedGuides.forEach(g => { g.selected = e.target.checked; });
+  document.querySelectorAll('#import-list .import-row').forEach((row, i) => {
+    row.classList.toggle('on', stagedGuides[i].selected);
+    row.querySelector('input[type="checkbox"]').checked = stagedGuides[i].selected;
+  });
+  updateImportControls();
+});
+
+function closeImportModal() {
+  document.getElementById('import-modal').classList.remove('open');
+  stagedGuides = [];
+}
+document.getElementById('btn-import-close').addEventListener('click', closeImportModal);
+document.getElementById('btn-import-cancel').addEventListener('click', closeImportModal);
+
+document.getElementById('btn-import-save').addEventListener('click', () => {
+  const chosen = stagedGuides.filter(g => g.selected);
+  if (!chosen.length) return;
+  if (chosen.some(g => !g.title.trim())) {
+    showToast('Todas las guías seleccionadas necesitan un nombre');
+    return;
+  }
+
+  const backup = JSON.parse(JSON.stringify(guides));
+  const backupSel = new Set(selectedGuideIds);
+  let created = 0, updated = 0;
+
+  [...chosen].reverse().forEach(g => {
+    const entry = {
+      id: g.id, title: g.title.trim(), category: g.category,
+      keywords: g.keywords || g.title.toLowerCase().split(/\s+/).filter(w => w.length > 2).join(', '),
+      content: g.content
+    };
+    const idx = guides.findIndex(x => x.id === g.id);
+    if (idx !== -1) { guides[idx] = entry; updated++; }
+    else { guides.unshift(entry); created++; }
+    selectedGuideIds.add(g.id);
+  });
 
   try {
     saveGuidesToStorage();
   } catch (err) {
+    guides = backup;
+    selectedGuideIds = backupSel;
     showToast('No hay espacio en el navegador: exportá un JSON de respaldo y borrá guías viejas');
     return;
   }
-  if (lastId) loadGuideIntoEditor(lastId);
 
+  const firstId = chosen[0].id;
+  closeImportModal();
+  loadGuideIntoEditor(firstId);
   const msgs = [];
-  if (jsonLoaded) msgs.push(`${jsonLoaded} guías importadas desde JSON`);
-  if (added) msgs.push(`${added} guía${added > 1 ? 's' : ''} creada${added > 1 ? 's' : ''} (revisá categoría y palabras clave)`);
-  if (errors) msgs.push(`${errors} con error: ${errorNames.join('; ')}`);
-  showToast((errors && !added && !jsonLoaded ? '' : '') + msgs.join(' · '));
+  if (created) msgs.push(`${created} guía${created > 1 ? 's' : ''} nueva${created > 1 ? 's' : ''}`);
+  if (updated) msgs.push(`${updated} actualizada${updated > 1 ? 's' : ''}`);
+  showToast('Guardado: ' + msgs.join(' · '));
 });
 
 // ==========================================
