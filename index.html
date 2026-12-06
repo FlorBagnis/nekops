@@ -691,6 +691,11 @@ textarea{font-family:var(--font-sans)}
 .import-all input:indeterminate::after{content:"";width:10px;height:2.5px;background:var(--accent);border-radius:2px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 @media (max-width:640px){.import-row{grid-template-columns:auto 1fr}.import-row select{grid-column:1 / -1}}
+
+.import-dups{margin:0 0 10px;padding:9px 12px;border-radius:12px;background:rgba(217,119,6,.12);border:1.5px solid var(--warning);color:var(--warning);font-size:12px;font-weight:700}
+.import-row.dup{opacity:.8;border-style:dashed;border-color:var(--warning);background:rgba(217,119,6,.07)}
+.import-row.dup input[type="checkbox"]{opacity:.35;cursor:not-allowed;border-color:var(--warning)}
+.badge.dup{background:rgba(217,119,6,.16);color:var(--warning);border-color:rgba(217,119,6,.5)}
 </style>
 </head>
 <body>
@@ -966,6 +971,7 @@ textarea{font-family:var(--font-sans)}
     <div class="loader-detail" id="loader-detail">—</div>
     <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
     <div class="loader-pct" id="loader-pct">0%</div>
+    <button class="btn btn-danger" id="btn-loader-cancel" style="margin-top:16px;"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg> Cancelar importación</button>
   </div>
 </div>
 
@@ -980,6 +986,7 @@ textarea{font-family:var(--font-sans)}
       Elegí cuáles querés guardar. Podés cambiar el nombre y la categoría de cada una antes de guardar.
     </p>
     <label class="import-all"><input type="checkbox" id="import-select-all" /> <span id="import-all-label">Seleccionar todas</span></label>
+    <div id="import-dups" class="import-dups" style="display:none;"></div>
     <div class="import-list" id="import-list"></div>
     <div id="import-errors" class="import-errors" style="display:none;"></div>
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap;">
@@ -1457,6 +1464,12 @@ document.getElementById('btn-save-guide').addEventListener('click', () => {
     return;
   }
 
+  const dupManual = findDuplicate({ id: '', title, content }, guides.filter(g => g.id !== id));
+  if (dupManual) {
+    showToast('Guía repetida: ya existe "' + dupManual.guide.title + '" (' + dupManual.reason + '). No se guardó.');
+    return;
+  }
+
   if (id) {
     const idx = guides.findIndex(g => g.id === id);
     if (idx !== -1) guides[idx] = { id, title, category, keywords, content };
@@ -1553,12 +1566,49 @@ async function extractTextFromFile(file, onProgress) {
   return text.trim();
 }
 
-// ---------- Importación de guías (con cargador y selección múltiple) ----------
+// ---------- Importación de guías (cargador, cancelar, selección múltiple y repetidas) ----------
 let stagedGuides = [];
 let stageCounter = 0;
+let currentImport = null;
 const GUIDE_CATEGORIES = ['Distribuidor', 'Transporte', 'Procedimiento', 'Plantillas'];
 const tick = () => new Promise(r => setTimeout(r, 0));
 
+// --- Detección de repetidas (mismo contenido, mismo nombre o mismo id) ---
+const normKey = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+function findDuplicate(g, pool) {
+  const t = normKey(g.title), c = normKey(g.content);
+  for (const x of pool) {
+    if (c && normKey(x.content) === c) return { guide: x, reason: 'mismo contenido' };
+  }
+  for (const x of pool) {
+    if (t && normKey(x.title) === t) return { guide: x, reason: 'mismo nombre' };
+  }
+  if (g.id) {
+    for (const x of pool) {
+      if (x.id === g.id) return { guide: x, reason: 'mismo identificador' };
+    }
+  }
+  return null;
+}
+
+function markDuplicates() {
+  const seen = [];
+  stagedGuides.forEach(g => {
+    const wasDup = !!g.duplicate;
+    let d = findDuplicate(g, guides), where = 'app';
+    if (!d) { d = findDuplicate(g, seen); where = 'carga'; }
+    if (d) {
+      g.duplicate = { guide: d.guide, reason: d.reason, where };
+      g.selected = false;
+    } else {
+      g.duplicate = null;
+      if (wasDup) g.selected = true;
+      seen.push(g);
+    }
+  });
+}
+
+// --- Cargador ---
 function showLoader(title, detail, pct) {
   document.getElementById('loader-overlay').classList.add('open');
   setLoader(title, detail, pct);
@@ -1574,10 +1624,21 @@ function hideLoader() {
   document.getElementById('loader-overlay').classList.remove('open');
 }
 
+document.getElementById('btn-loader-cancel').addEventListener('click', () => {
+  if (currentImport) currentImport.cancelled = true;
+  hideLoader();
+  stagedGuides = [];
+  showToast('Importación cancelada: no se guardó nada');
+});
+
 document.getElementById('import-guides-input').addEventListener('change', async e => {
   const files = Array.from(e.target.files);
   e.target.value = '';
   if (!files.length) return;
+
+  const run = { cancelled: false };
+  currentImport = run;
+  const checkCancel = () => { if (run.cancelled) throw new Error('cancelado'); };
 
   stagedGuides = [];
   const errors = [];
@@ -1586,14 +1647,17 @@ document.getElementById('import-guides-input').addEventListener('change', async 
   await tick();
 
   for (let i = 0; i < total; i++) {
+    if (run.cancelled) break;
     const file = files[i];
     const base = (i / total) * 100;
     const label = `Leyendo archivo ${i + 1} de ${total}`;
     setLoader(label, file.name, base);
     await tick();
     try {
+      checkCancel();
       if (file.name.toLowerCase().endsWith('.json')) {
         const imported = JSON.parse(await file.text());
+        checkCancel();
         if (!Array.isArray(imported)) throw new Error('JSON inválido');
         let ok = 0;
         imported.forEach(g => {
@@ -1613,8 +1677,10 @@ document.getElementById('import-guides-input').addEventListener('change', async 
         if (!ok) throw new Error('el JSON no tiene guías con título y contenido');
       } else {
         const text = await extractTextFromFile(file, (pg, n) => {
+          checkCancel();
           setLoader(label, `${file.name} · página ${pg} de ${n}`, base + (pg / n) * (100 / total) * 0.95);
         });
+        checkCancel();
         if (!text) throw new Error('Archivo vacío');
         const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
         const keywords = title.toLowerCase().split(/\s+/).filter(w => w.length > 2).join(', ');
@@ -1625,6 +1691,7 @@ document.getElementById('import-guides-input').addEventListener('change', async 
         });
       }
     } catch (err) {
+      if (run.cancelled) break;
       console.error(file.name, err);
       errors.push(`${file.name} (${err.message})`);
     }
@@ -1632,29 +1699,38 @@ document.getElementById('import-guides-input').addEventListener('change', async 
     await tick();
   }
 
-  setLoader('¡Listo!', `${stagedGuides.length} guía${stagedGuides.length === 1 ? '' : 's'} leída${stagedGuides.length === 1 ? '' : 's'}`, 100);
+  if (run.cancelled) { stagedGuides = []; return; }
+
+  setLoader('¡Listo!', 'Revisando guías repetidas...', 100);
   await new Promise(r => setTimeout(r, 450));
+  if (run.cancelled) { stagedGuides = []; return; }
   hideLoader();
+  currentImport = null;
 
   if (!stagedGuides.length) {
     showToast('No se pudo leer ningún archivo: ' + errors.join('; '));
     return;
   }
+  markDuplicates();
+  const allDup = stagedGuides.every(g => g.duplicate);
   renderImportModal(errors);
   document.getElementById('import-modal').classList.add('open');
+  if (allDup) showToast('Todas las guías ya estaban guardadas (repetidas)');
 });
 
+let lastImportErrors = [];
 function renderImportModal(errors) {
+  if (errors) lastImportErrors = errors;
   const list = document.getElementById('import-list');
   list.innerHTML = '';
   stagedGuides.forEach(g => {
-    const exists = guides.some(x => x.id === g.id);
     const row = document.createElement('div');
-    row.className = 'import-row' + (g.selected ? ' on' : '');
+    row.className = 'import-row' + (g.duplicate ? ' dup' : (g.selected ? ' on' : ''));
 
     const cb = document.createElement('input');
     cb.type = 'checkbox';
-    cb.checked = g.selected;
+    cb.checked = g.selected && !g.duplicate;
+    cb.disabled = !!g.duplicate;
     cb.addEventListener('change', () => {
       g.selected = cb.checked;
       row.classList.toggle('on', g.selected);
@@ -1666,11 +1742,20 @@ function renderImportModal(errors) {
     title.type = 'text';
     title.value = g.title;
     title.addEventListener('input', () => { g.title = title.value; });
+    // Al cambiar el nombre se vuelve a revisar si sigue siendo repetida
+    title.addEventListener('change', () => { g.title = title.value; markDuplicates(); renderImportModal(); });
     const meta = document.createElement('div');
     meta.className = 'import-meta';
     const badge = document.createElement('span');
-    badge.className = 'badge' + (exists ? ' upd' : '');
-    badge.textContent = exists ? 'Actualiza una guía existente' : 'Nueva';
+    if (g.duplicate) {
+      badge.className = 'badge dup';
+      badge.textContent = (g.duplicate.where === 'app'
+        ? 'Repetida: ya tenés "' + g.duplicate.guide.title + '"'
+        : 'Repetida en esta carga: igual a "' + g.duplicate.guide.title + '"') + ' (' + g.duplicate.reason + ')';
+    } else {
+      badge.className = 'badge';
+      badge.textContent = 'Nueva';
+    }
     const info = document.createElement('span');
     info.textContent = `${g.source} · ${Math.round(g.content.length / 100) / 10}k caracteres`;
     meta.append(badge, info);
@@ -1683,16 +1768,28 @@ function renderImportModal(errors) {
       sel.appendChild(o);
     });
     sel.value = g.category;
+    sel.disabled = !!g.duplicate;
     sel.addEventListener('change', () => { g.category = sel.value; });
 
     row.append(cb, main, sel);
     list.appendChild(row);
   });
 
+  const dups = stagedGuides.filter(g => g.duplicate);
+  const dupBox = document.getElementById('import-dups');
+  if (dups.length) {
+    const pl = dups.length > 1 ? 's' : '';
+    dupBox.style.display = 'block';
+    dupBox.textContent = `Se detectaron ${dups.length} guía${pl} repetida${pl}: no se van a guardar (${dups.map(g => g.title).join(', ')}). Si solo coincide el nombre, podés cambiarlo para guardarla igual.`;
+  } else {
+    dupBox.style.display = 'none';
+    dupBox.textContent = '';
+  }
+
   const errBox = document.getElementById('import-errors');
-  if (errors && errors.length) {
+  if (lastImportErrors.length) {
     errBox.style.display = 'block';
-    errBox.textContent = 'No se pudieron leer: ' + errors.join('; ');
+    errBox.textContent = 'No se pudieron leer: ' + lastImportErrors.join('; ');
   } else {
     errBox.style.display = 'none';
     errBox.textContent = '';
@@ -1701,45 +1798,46 @@ function renderImportModal(errors) {
 }
 
 function updateImportControls() {
-  const n = stagedGuides.filter(g => g.selected).length;
+  const selectable = stagedGuides.filter(g => !g.duplicate);
+  const n = selectable.filter(g => g.selected).length;
   const all = document.getElementById('import-select-all');
-  all.checked = n === stagedGuides.length && n > 0;
-  all.indeterminate = n > 0 && n < stagedGuides.length;
-  document.getElementById('import-all-label').textContent =
-    n === stagedGuides.length ? `Todas seleccionadas (${n})` : `Seleccionar todas (${n} de ${stagedGuides.length})`;
-  const saveBtn = document.getElementById('btn-import-save');
-  saveBtn.disabled = n === 0;
+  all.disabled = selectable.length === 0;
+  all.checked = n === selectable.length && n > 0;
+  all.indeterminate = n > 0 && n < selectable.length;
+  document.getElementById('import-all-label').textContent = selectable.length === 0
+    ? 'No hay guías nuevas para guardar'
+    : (n === selectable.length ? `Todas seleccionadas (${n})` : `Seleccionar todas (${n} de ${selectable.length})`);
+  document.getElementById('btn-import-save').disabled = n === 0;
   document.getElementById('import-save-label').textContent =
-    n === stagedGuides.length ? `Guardar todas (${n})` : `Guardar seleccionadas (${n})`;
+    n === selectable.length && n > 0 ? `Guardar todas (${n})` : `Guardar seleccionadas (${n})`;
 }
 
 document.getElementById('import-select-all').addEventListener('change', e => {
-  stagedGuides.forEach(g => { g.selected = e.target.checked; });
-  document.querySelectorAll('#import-list .import-row').forEach((row, i) => {
-    row.classList.toggle('on', stagedGuides[i].selected);
-    row.querySelector('input[type="checkbox"]').checked = stagedGuides[i].selected;
-  });
-  updateImportControls();
+  stagedGuides.forEach(g => { if (!g.duplicate) g.selected = e.target.checked; });
+  renderImportModal();
 });
 
 function closeImportModal() {
   document.getElementById('import-modal').classList.remove('open');
   stagedGuides = [];
+  lastImportErrors = [];
 }
 document.getElementById('btn-import-close').addEventListener('click', closeImportModal);
 document.getElementById('btn-import-cancel').addEventListener('click', closeImportModal);
 
 document.getElementById('btn-import-save').addEventListener('click', () => {
-  const chosen = stagedGuides.filter(g => g.selected);
+  const chosen = stagedGuides.filter(g => g.selected && !g.duplicate);
   if (!chosen.length) return;
   if (chosen.some(g => !g.title.trim())) {
     showToast('Todas las guías seleccionadas necesitan un nombre');
     return;
   }
 
+  const dupBefore = stagedGuides.filter(g => g.duplicate).length;
   const backup = JSON.parse(JSON.stringify(guides));
   const backupSel = new Set(selectedGuideIds);
-  let created = 0, updated = 0;
+  const savedIds = [];
+  let skipped = 0;
 
   [...chosen].reverse().forEach(g => {
     const entry = {
@@ -1747,11 +1845,19 @@ document.getElementById('btn-import-save').addEventListener('click', () => {
       keywords: g.keywords || g.title.toLowerCase().split(/\s+/).filter(w => w.length > 2).join(', '),
       content: g.content
     };
-    const idx = guides.findIndex(x => x.id === g.id);
-    if (idx !== -1) { guides[idx] = entry; updated++; }
-    else { guides.unshift(entry); created++; }
-    selectedGuideIds.add(g.id);
+    // Última verificación contra lo que ya está guardado
+    if (findDuplicate(entry, guides)) { skipped++; return; }
+    guides.unshift(entry);
+    selectedGuideIds.add(entry.id);
+    savedIds.push(entry.id);
   });
+
+  if (!savedIds.length) {
+    guides = backup;
+    selectedGuideIds = backupSel;
+    showToast('No se guardó nada: todas las guías seleccionadas ya existían');
+    return;
+  }
 
   try {
     saveGuidesToStorage();
@@ -1762,13 +1868,13 @@ document.getElementById('btn-import-save').addEventListener('click', () => {
     return;
   }
 
-  const firstId = chosen[0].id;
+  const created = savedIds.length;
+  const repeated = dupBefore + skipped;
+  const lastSaved = savedIds[savedIds.length - 1];
   closeImportModal();
-  loadGuideIntoEditor(firstId);
-  const msgs = [];
-  if (created) msgs.push(`${created} guía${created > 1 ? 's' : ''} nueva${created > 1 ? 's' : ''}`);
-  if (updated) msgs.push(`${updated} actualizada${updated > 1 ? 's' : ''}`);
-  showToast('Guardado: ' + msgs.join(' · '));
+  loadGuideIntoEditor(lastSaved);
+  showToast(`Guardado: ${created} guía${created > 1 ? 's' : ''} nueva${created > 1 ? 's' : ''}` +
+    (repeated ? ` · ${repeated} repetida${repeated > 1 ? 's' : ''} no se guardó` + (repeated > 1 ? 'ron' : '') : ''));
 });
 
 // ==========================================
