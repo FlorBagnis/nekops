@@ -1228,21 +1228,81 @@ UPS:
 // ==========================================
 // 2. ESTADO DE LA APP
 // ==========================================
-let guides = JSON.parse(localStorage.getItem('nekoops_guides') || 'null') || DEFAULT_GUIDES;
+let guides = (() => { try { return JSON.parse(localStorage.getItem('nekoops_guides') || 'null'); } catch { return null; } })() || DEFAULT_GUIDES;
 let historyLog = JSON.parse(localStorage.getItem('nekoops_history') || '[]');
 let selectedGuideIds = new Set(guides.map(g => g.id));
 let pastedImages = [];
 
-function saveGuidesToStorage() {
-  localStorage.setItem('nekoops_guides', JSON.stringify(guides));
+// Las guías se guardan en IndexedDB: admite cientos de MB, no los ~5 MB de localStorage.
+const IDB_NAME = 'nekoops', IDB_STORE = 'kv';
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('IndexedDB no disponible'));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const rq = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
+    rq.onsuccess = () => resolve(rq.result);
+    rq.onerror = () => reject(rq.error);
+  });
+}
+async function idbSet(key, value) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Sin espacio en el navegador'));
+  });
+}
+
+async function persistGuides() {
+  try {
+    await idbSet('guides', guides);
+    try { localStorage.removeItem('nekoops_guides'); } catch {}   // libera el espacio viejo
+  } catch (err) {
+    console.warn('IndexedDB falló, se usa localStorage', err);
+    localStorage.setItem('nekoops_guides', JSON.stringify(guides)); // si también falla, lanza el error
+  }
+}
+
+function renderGuidesUI() {
   renderGuideChips();
   renderGuideList();
   renderActiveGuideSelect();
   document.getElementById('guides-count').textContent = guides.length;
 }
 
+function saveGuidesToStorage() {
+  renderGuidesUI();
+  return persistGuides().catch(err => {
+    console.error(err);
+    showToast('No se pudo guardar en el navegador: exportá un JSON de respaldo');
+  });
+}
+
+async function initGuides() {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    const stored = await idbGet('guides');
+    if (Array.isArray(stored)) guides = stored;
+    else await idbSet('guides', guides);               // migra lo que había en localStorage
+    try { localStorage.removeItem('nekoops_guides'); } catch {}
+  } catch (err) {
+    console.warn('No se pudo usar IndexedDB, sigo con localStorage', err);
+  }
+  selectedGuideIds = new Set(guides.map(g => g.id));
+}
+
 function saveHistoryToStorage() {
-  localStorage.setItem('nekoops_history', JSON.stringify(historyLog));
+  try { localStorage.setItem('nekoops_history', JSON.stringify(historyLog)); } catch (err) { console.warn('Historial sin guardar', err); }
   renderHistory();
   document.getElementById('history-count').textContent = historyLog.length;
 }
@@ -1516,11 +1576,58 @@ async function ensurePdfWorker() {
   pdfWorkerReady = true;
 }
 
+// ---------- OCR (convierte imágenes y PDFs escaneados a texto) ----------
+let ocrWorkerPromise = null;
+let ocrNoteCb = null;
+
+function ensureTesseract() {
+  return new Promise((resolve, reject) => {
+    if (typeof Tesseract !== 'undefined') return resolve();
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    sc.onload = () => resolve();
+    sc.onerror = () => reject(new Error('No se pudo cargar el reconocimiento de texto (revisá tu conexión a internet)'));
+    document.head.appendChild(sc);
+  });
+}
+
+function getOcrWorker() {
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      await ensureTesseract();
+      return Tesseract.createWorker('spa', 1, {
+        logger: m => {
+          if (!ocrNoteCb) return;
+          try {
+            if (m.status === 'recognizing text') ocrNoteCb('OCR ' + Math.round((m.progress || 0) * 100) + '%');
+            else ocrNoteCb('preparando OCR (la primera vez descarga datos, puede tardar)');
+          } catch {}
+        }
+      });
+    })();
+    ocrWorkerPromise.catch(() => { ocrWorkerPromise = null; });
+  }
+  return ocrWorkerPromise;
+}
+
+async function ocrRecognize(source) {
+  const worker = await getOcrWorker();
+  const res = await worker.recognize(source);
+  return (res && res.data && res.data.text) || '';
+}
+
+async function terminateOcr() {
+  const pr = ocrWorkerPromise;
+  ocrWorkerPromise = null;
+  ocrNoteCb = null;
+  if (pr) { try { (await pr).terminate(); } catch {} }
+}
+
 async function extractTextFromFile(file, onProgress) {
   const name = file.name.toLowerCase();
   const ext = name.includes('.') ? name.split('.').pop() : '';
 
-  // PDF
+  // PDF (texto normal + OCR automático en páginas escaneadas)
   if (ext === 'pdf' || file.type === 'application/pdf') {
     if (typeof pdfjsLib === 'undefined') throw new Error('No cargó el lector de PDF (revisá tu conexión)');
     await ensurePdfWorker();
@@ -1532,10 +1639,43 @@ async function extractTextFromFile(file, onProgress) {
       const content = await page.getTextContent();
       let pageText = '';
       content.items.forEach(it => { pageText += it.str + (it.hasEOL ? '\n' : ' '); });
-      out += pageText.trim() + '\n\n';
+      pageText = pageText.trim();
+
+      // Página sin texto (escaneada / imagen): se convierte a texto con OCR
+      if (pageText.replace(/\s/g, '').length < 15) {
+        if (onProgress) onProgress(p, pdf.numPages, 'convirtiendo imagen a texto (OCR)');
+        ocrNoteCb = note => { if (onProgress) onProgress(p, pdf.numPages, note); };
+        const vp1 = page.getViewport({ scale: 1 });
+        const scale = Math.max(1.5, Math.min(3, 1800 / Math.max(vp1.width, vp1.height)));
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        try {
+          pageText = (await ocrRecognize(canvas)).trim();
+        } finally {
+          canvas.width = canvas.height = 0;
+          ocrNoteCb = null;
+        }
+      }
+      out += pageText + '\n\n';
     }
-    if (out.trim().length < 20) throw new Error('PDF sin texto (parece escaneado/imagen)');
-    return out.replace(/[ \t]+\n/g, '\n').trim();
+    if (out.replace(/\s/g, '').length < 20) throw new Error('No se pudo reconocer texto en este PDF');
+    return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // Imágenes (capturas, fotos de hojas): OCR directo
+  if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext) || (file.type || '').startsWith('image/')) {
+    if (onProgress) onProgress(1, 1, 'convirtiendo imagen a texto (OCR)');
+    ocrNoteCb = note => { if (onProgress) onProgress(1, 1, note); };
+    let txt = '';
+    try { txt = (await ocrRecognize(file)).trim(); } finally { ocrNoteCb = null; }
+    if (txt.replace(/\s/g, '').length < 10) throw new Error('No se detectó texto en la imagen');
+    return txt;
   }
 
   // Word
@@ -1626,6 +1766,7 @@ function hideLoader() {
 
 document.getElementById('btn-loader-cancel').addEventListener('click', () => {
   if (currentImport) currentImport.cancelled = true;
+  terminateOcr();
   hideLoader();
   stagedGuides = [];
   showToast('Importación cancelada: no se guardó nada');
@@ -1676,9 +1817,9 @@ document.getElementById('import-guides-input').addEventListener('change', async 
         });
         if (!ok) throw new Error('el JSON no tiene guías con título y contenido');
       } else {
-        const text = await extractTextFromFile(file, (pg, n) => {
+        const text = await extractTextFromFile(file, (pg, n, note) => {
           checkCancel();
-          setLoader(label, `${file.name} · página ${pg} de ${n}`, base + (pg / n) * (100 / total) * 0.95);
+          setLoader(label, `${file.name} · página ${pg} de ${n}` + (note ? ' · ' + note : ''), base + ((pg - 0.5) / n) * (100 / total) * 0.95);
         });
         checkCancel();
         if (!text) throw new Error('Archivo vacío');
@@ -1699,6 +1840,7 @@ document.getElementById('import-guides-input').addEventListener('change', async 
     await tick();
   }
 
+  await terminateOcr();
   if (run.cancelled) { stagedGuides = []; return; }
 
   setLoader('¡Listo!', 'Revisando guías repetidas...', 100);
@@ -1825,7 +1967,7 @@ function closeImportModal() {
 document.getElementById('btn-import-close').addEventListener('click', closeImportModal);
 document.getElementById('btn-import-cancel').addEventListener('click', closeImportModal);
 
-document.getElementById('btn-import-save').addEventListener('click', () => {
+document.getElementById('btn-import-save').addEventListener('click', async () => {
   const chosen = stagedGuides.filter(g => g.selected && !g.duplicate);
   if (!chosen.length) return;
   if (chosen.some(g => !g.title.trim())) {
@@ -1859,14 +2001,19 @@ document.getElementById('btn-import-save').addEventListener('click', () => {
     return;
   }
 
+  const saveBtn = document.getElementById('btn-import-save');
+  saveBtn.disabled = true;
   try {
-    saveGuidesToStorage();
+    await persistGuides();
   } catch (err) {
+    console.error(err);
     guides = backup;
     selectedGuideIds = backupSel;
-    showToast('No hay espacio en el navegador: exportá un JSON de respaldo y borrá guías viejas');
+    saveBtn.disabled = false;
+    showToast('El navegador no tiene más espacio: exportá un JSON de respaldo y borrá guías viejas');
     return;
   }
+  renderGuidesUI();
 
   const created = savedIds.length;
   const repeated = dupBefore + skipped;
@@ -2173,9 +2320,12 @@ function escapeHtml(str) {
 }
 
 // Inicializar
-saveGuidesToStorage();
+renderGuidesUI();
 saveHistoryToStorage();
-if (guides.length) loadGuideIntoEditor(guides[0].id);
+initGuides().then(() => {
+  renderGuidesUI();
+  if (guides.length) loadGuideIntoEditor(guides[0].id);
+});
 </script>
 </body>
 </html>
