@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NekoOps Copilot — Asistente Operativo de Pedidos</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f782b1'/%3E%3Cpath d='M16 24 L12 10 L26 18 Z M48 24 L52 10 L38 18 Z' fill='%23fff'/%3E%3Ccircle cx='32' cy='36' r='18' fill='%23fff'/%3E%3Ccircle cx='25' cy='34' r='2.5' fill='%23331826'/%3E%3Ccircle cx='39' cy='34' r='2.5' fill='%23331826'/%3E%3Cpath d='M29 40 Q32 43 35 40' stroke='%23f782b1' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <style>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
     :root {
       --accent: #f782b1;
       --accent-hover: #e5679b;
@@ -499,6 +500,7 @@
       position: fixed;
       bottom: 20px;
       right: 20px;
+      max-width: 90vw;
       background: var(--text);
       color: var(--surface);
       padding: 10px 16px;
@@ -513,12 +515,159 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
   </style>
+
+<style id="kawaii-tech">
+:root,[data-theme="pastel"]{
+  --accent:#ff6fae; --accent-hover:#ff4f9c; --accent-2:#b79cff; --accent-soft:rgba(255,111,174,.14);
+  --bg:#fff0f7; --surface:rgba(255,255,255,.76); --surface-solid:#ffffff; --surface-2:#fff3f9; --border:#ffc3de;
+  --text:#3a1730; --text-muted:#8a5a75; --shadow:0 10px 30px rgba(255,111,174,.18);
+  --glow:0 0 0 1px rgba(255,111,174,.3),0 8px 24px rgba(255,111,174,.35);
+  --font-sans:'Quicksand','Inter',-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-mono:'JetBrains Mono','Fira Code',Consolas,monospace;
+}
+[data-theme="burgundy"]{
+  --accent:#ff7ab8; --accent-hover:#ff9bc9; --accent-2:#c58bff; --accent-soft:rgba(255,122,184,.16);
+  --bg:#1a0a14; --surface:rgba(44,18,34,.78); --surface-solid:#2a1220; --surface-2:#3a1a2d; --border:#6a2f4e;
+  --text:#ffeaf5; --text-muted:#d9a6c0; --shadow:0 10px 30px rgba(0,0,0,.45);
+  --glow:0 0 0 1px rgba(255,122,184,.35),0 8px 26px rgba(255,122,184,.3);
+}
+[data-theme="blue"]{
+  --accent:#5eb8ff; --accent-hover:#8ccfff; --accent-2:#ff8ccf; --accent-soft:rgba(94,184,255,.16);
+  --bg:#08111f; --surface:rgba(18,32,58,.78); --surface-solid:#101d36; --surface-2:#1a2b4d; --border:#2f4f86;
+  --text:#e9f3ff; --text-muted:#9db8de; --shadow:0 10px 30px rgba(0,0,0,.5);
+  --glow:0 0 0 1px rgba(94,184,255,.4),0 8px 26px rgba(94,184,255,.3);
+}
+[data-theme="oled"]{
+  --accent:#ff6fae; --accent-hover:#ff93c4; --accent-2:#8be9ff; --accent-soft:rgba(255,111,174,.14);
+  --bg:#000; --surface:rgba(18,18,18,.82); --surface-solid:#101010; --surface-2:#1c1c1c; --border:#3a2030;
+  --text:#f6f6f6; --text-muted:#aaaaaa; --shadow:0 10px 30px rgba(0,0,0,.8);
+  --glow:0 0 0 1px rgba(255,111,174,.4),0 8px 26px rgba(255,111,174,.28);
+}
+
+body{
+  font-weight:600; font-size:14px;
+  background:
+    radial-gradient(900px 520px at 6% -6%, color-mix(in srgb,var(--accent) 24%,transparent), transparent 62%),
+    radial-gradient(800px 520px at 100% 0%, color-mix(in srgb,var(--accent-2) 24%,transparent), transparent 62%),
+    radial-gradient(color-mix(in srgb,var(--accent) 22%,transparent) 1.2px, transparent 1.5px) 0 0/22px 22px,
+    var(--bg);
+  background-attachment:fixed;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.55;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff8cc4' d='M12 1c.9 5.500 3.300 8 9 9-5.700 1-8.100 3.500-9 9-.9-5.500-3.300-8-9-9 5.700-1 8.100-3.500 9-9z'/%3E%3C/svg%3E") 4% 34%/20px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff8cc4' d='M12 1c.9 5.500 3.300 8 9 9-5.700 1-8.100 3.500-9 9-.9-5.500-3.300-8-9-9 5.700-1 8.100-3.500 9-9z'/%3E%3C/svg%3E") 93% 22%/30px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff8cc4' d='M12 1c.9 5.500 3.300 8 9 9-5.700 1-8.100 3.500-9 9-.9-5.500-3.300-8-9-9 5.700-1 8.100-3.500 9-9z'/%3E%3C/svg%3E") 88% 78%/18px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff8cc4' d='M12 1c.9 5.500 3.300 8 9 9-5.700 1-8.100 3.500-9 9-.9-5.500-3.300-8-9-9 5.700-1 8.100-3.500 9-9z'/%3E%3C/svg%3E") 10% 86%/26px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff8cc4' d='M12 1c.9 5.500 3.300 8 9 9-5.700 1-8.100 3.500-9 9-.9-5.500-3.300-8-9-9 5.700-1 8.100-3.500 9-9z'/%3E%3C/svg%3E") 52% 94%/16px no-repeat;
+  animation:twinkle 4s ease-in-out infinite;
+}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:.7}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.tabs,main{position:relative;z-index:1}
+
+/* iconos propios */
+.ico{width:1.2em;height:1.2em;flex:none;vertical-align:-.22em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ico.big{width:38px;height:38px;display:block;margin:0 auto 8px;color:var(--accent);animation:float 3.2s ease-in-out infinite}
+.flag{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-radius:7px;padding:1px 7px;font:700 10px var(--font-mono);letter-spacing:.6px}
+
+/* header */
+header{background:var(--surface);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1.5px solid var(--border);padding:14px 22px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);opacity:.8}
+.brand-badge{position:relative;display:flex;align-items:center;gap:7px;background:linear-gradient(135deg,var(--accent),var(--accent-2));padding:8px 15px;border-radius:15px;font-family:var(--font-mono);font-weight:700;font-size:12px;letter-spacing:1px;box-shadow:var(--glow)}
+.brand-badge .ico{width:20px;height:20px;stroke-width:2}
+.brand-badge::before,.brand-badge::after{content:"";position:absolute;top:-8px;width:15px;height:15px;clip-path:polygon(0 100%,50% 0,100% 100%)}
+.brand-badge::before{left:8px;background:var(--accent)}
+.brand-badge::after{right:8px;background:var(--accent-2)}
+.brand h1{font-size:19px;font-weight:700;background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand span{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.3px}
+.clock-pill{background:var(--surface-2);border:1.5px solid var(--border);font-weight:700}
+.clock-pill strong{font-family:var(--font-mono);font-size:11.5px;text-shadow:0 0 12px var(--accent-soft)}
+.clock-pill .ico{color:var(--accent)}
+
+/* botones */
+.btn{border:1.5px solid var(--border);border-radius:999px;padding:8px 14px;font-family:var(--font-sans);font-weight:700;transition:transform .15s,box-shadow .15s,border-color .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:var(--glow)}
+.btn:active{transform:translateY(0) scale(.97)}
+.btn .ico{width:1.15em;height:1.15em}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 40%,transparent)}
+.btn-primary:hover{background:linear-gradient(135deg,var(--accent-hover),var(--accent-2));color:#fff}
+.btn:disabled{opacity:.7;cursor:wait;transform:none}
+.theme-switcher{border:1.5px solid var(--border)}
+.theme-btn{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-sans);font-weight:700}
+.theme-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 45%,transparent)}
+
+/* tabs */
+.tab-btn{border:1.5px solid var(--border);border-radius:999px;padding:10px 18px;font-family:var(--font-sans);font-weight:700;background:var(--surface);backdrop-filter:blur(10px);transition:.15s}
+.tab-btn:hover{border-color:var(--accent);color:var(--accent)}
+.tab-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;color:#fff;box-shadow:var(--glow)}
+
+/* tarjetas */
+.card{position:relative;background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1.5px solid var(--border);border-radius:26px;padding:20px;box-shadow:var(--shadow)}
+.card::before{content:"";position:absolute;left:22px;right:22px;top:0;height:3px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,var(--accent),var(--accent-2),transparent)}
+.card::after{content:"";position:absolute;right:18px;bottom:14px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:-13px 0 0 var(--accent-2),-26px 0 0 color-mix(in srgb,var(--accent) 35%,transparent);opacity:.75;pointer-events:none}
+.card-title{font-weight:700;font-size:15px}
+.card-title .ico{width:2em;height:2em;padding:.42em;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1.5px solid color-mix(in srgb,var(--accent) 35%,transparent);vertical-align:middle}
+
+.paste-zone{border:2px dashed var(--accent);border-radius:20px;padding:22px;
+  background:linear-gradient(135deg,var(--accent-soft),color-mix(in srgb,var(--accent-2) 14%,transparent));transition:.2s}
+.paste-zone:hover,.paste-zone.dragover{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 24%,transparent),color-mix(in srgb,var(--accent-2) 22%,transparent));box-shadow:var(--glow);transform:scale(1.01)}
+.preview-item{border:1.5px solid var(--border);border-radius:14px}
+.preview-remove{display:grid;place-items:center;background:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.preview-remove .ico{width:12px;height:12px;stroke-width:3}
+
+label{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.5px;text-transform:uppercase}
+.btn[class] label,label.btn{font-family:var(--font-sans);text-transform:none;font-size:12px;letter-spacing:0}
+select,input[type="text"],input[type="password"],textarea{border:1.5px solid var(--border);border-radius:14px;padding:10px 14px;font-weight:600;transition:.15s}
+select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+textarea{font-family:var(--font-sans)}
+.chip{border:1.5px solid var(--border);padding:5px 12px;font-family:var(--font-sans);transition:.15s}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip.selected{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 35%,transparent)}
+.chip.selected:hover{color:#fff}
+
+/* resultados */
+.alert-banner{border:1.5px solid color-mix(in srgb,var(--accent) 40%,transparent);border-left:5px solid var(--accent);border-radius:14px;background:linear-gradient(90deg,var(--accent-soft),transparent)}
+.alert-banner .ico{color:var(--accent)}
+.output-box{background:var(--surface-2);border:1.5px solid var(--border);border-left:5px solid var(--accent);border-radius:18px}
+.output-label{display:inline-flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:11px;letter-spacing:.6px}
+.output-mono{border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:12px;background:var(--surface-solid);box-shadow:inset 0 0 0 1px transparent}
+.checklist li{border:1.5px solid var(--border);border-radius:12px;background:var(--surface-solid)}
+.checklist input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:19px;height:19px;border:2px solid var(--accent);border-radius:7px;background:transparent;display:grid;place-content:center;flex:none;transition:.15s}
+.checklist input[type="checkbox"]:checked{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent}
+.checklist input[type="checkbox"]:checked::after{content:"";width:9px;height:5px;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+#detected-badge{font-family:var(--font-mono);background:var(--accent-soft);padding:4px 10px;border-radius:999px}
+
+/* guias */
+.guide-item{border:1.5px solid var(--border);border-radius:16px;transition:.15s}
+.guide-item:hover{border-color:var(--accent);transform:translateX(3px)}
+.guide-item.active{background:linear-gradient(90deg,var(--accent-soft),transparent);box-shadow:var(--glow)}
+.guide-item-title{font-weight:700}
+.guide-item-cat{font-family:var(--font-mono);font-size:10.5px}
+#edit-guide-content{font-family:var(--font-mono)}
+
+/* modal + toast */
+.modal-backdrop{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.modal{background:var(--surface-solid);border:1.5px solid var(--accent);border-radius:26px;box-shadow:var(--glow)}
+.toast{background:var(--surface-solid);color:var(--text);border:1.5px solid var(--accent);border-radius:999px;box-shadow:var(--glow);padding:11px 18px 11px 42px;font-weight:700}
+.toast::before{content:"";position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff8cc4' d='M12 1c.9 5.500 3.300 8 9 9-5.700 1-8.100 3.500-9 9-.9-5.500-3.300-8-9-9 5.700-1 8.100-3.500 9-9z'/%3E%3C/svg%3E") center/contain no-repeat}
+.loader{border-color:rgba(255,255,255,.4);border-top-color:#fff}
+
+/* scrollbar */
+*{scrollbar-width:thin;scrollbar-color:var(--accent) transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:linear-gradient(var(--accent),var(--accent-2));border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-paw" viewBox="0 0 24 24"><circle cx="6.5" cy="10" r="1.8" fill="currentColor" stroke="none"/><circle cx="10" cy="6" r="1.8" fill="currentColor" stroke="none"/><circle cx="14" cy="6" r="1.8" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10" r="1.8" fill="currentColor" stroke="none"/><path d="M12 11.5c-2.6 0-5 2.6-5 5 0 1.7 1.3 2.5 2.7 2.5 1 0 1.5-.5 2.3-.5s1.3.5 2.3.5c1.4 0 2.7-.8 2.7-2.5 0-2.4-2.4-5-5-5z" fill="currentColor" stroke="none"/></symbol><symbol id="i-cat" viewBox="0 0 24 24"><path d="M4 9V4l4.5 3a9 9 0 0 1 7 0L20 4v5c.9 1.4 1.2 2.9 1 4.4C20.5 17.6 16.8 20 12 20s-8.5-2.4-9-6.6C2.8 11.9 3.1 10.4 4 9z"/><circle cx="8.8" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.2" cy="12.6" r="1.1" fill="currentColor" stroke="none"/><path d="M10 15.4q1 1 2 0q1 1 2 0"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H13z"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13v-4"/><path d="M11.5 7v4.5M9.250 9.250h4.500"/></symbol><symbol id="i-log" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 12.500 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol><symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.500" r="4.200"/><path d="m11 12.500 9-9M17 6.500l3 3M14 9.500l2.500 2.500"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.200 2"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="15.500" rx="4"/><path d="M8 3v4M16 3v4M3.500 10h17"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none"/></symbol><symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.500 3h5l1.500-3h5"/><path d="M5.500 4h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/><path d="M12 6.500v5.500m-2-2 2 2 2-2"/></symbol><symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2.500" y="7" width="19" height="11" rx="5.500"/><path d="M7.500 10.500v4M5.500 12.500h4"/><circle cx="15.5" cy="11.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="18" cy="13.8" r="0.9" fill="currentColor" stroke="none"/></symbol><symbol id="i-sweep" viewBox="0 0 24 24"><path d="m14.500 3.500 6 6"/><path d="m13 5-7 7 6 6 7-7"/><path d="M6 12c-.8 3.200-1.500 5.500-3 8 3-.5 5.500-1.200 8.500-2.200"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.500" y="8.500" width="12" height="12" rx="3.500"/><path d="M15.500 8.500V6A2.500 2.500 0 0 0 13 3.500H6A2.500 2.500 0 0 0 3.500 6v7A2.500 2.500 0 0 0 6 15.500h2.500"/></symbol><symbol id="i-paste" viewBox="0 0 24 24"><rect x="5" y="4.500" width="14" height="16.500" rx="3.500"/><path d="M9 4.500V4A1.500 1.500 0 0 1 10.500 2.500h3A1.500 1.500 0 0 1 15 4v.5"/><path d="M9 12h6M9 16h4"/></symbol><symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.500 2.700 2.700L16 9.500"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M20.500 11.500a8 8 0 0 1-11.800 7L3.500 20l1.500-4.500A8 8 0 1 1 20.500 11.500z"/><circle cx="8.5" cy="11.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="12" cy="11.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="15.5" cy="11.5" r="0.9" fill="currentColor" stroke="none"/></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.600 13.400 13.400 20.600a2 2 0 0 1-2.800 0L3 13V4a1 1 0 0 1 1-1h9l7.600 7.600a2 2 0 0 1 0 2.800z"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="m4 8.500 8 5.500 8-5.500"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3.500 3.500V14h-11v-1.500L10 9z"/><path d="M12 14v7"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3.500h11l4 4V19a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19V5A1.500 1.500 0 0 1 5.500 3.500z"/><path d="M8 3.500v5h7v-5M8 20.500v-6h8v6"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 17v-5m-2 2 2-2 2 2"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.500 8.500a2.800 2.800 0 0 0-4-4L4 16z"/><path d="m13.500 6.500 4 4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6"/><path d="m6 7 1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4.500A1.500 1.500 0 0 1 10.500 3h3A1.500 1.500 0 0 1 15 4.500V7"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 2.500c.8 4.700 2.800 6.700 7.500 7.500-4.700.8-6.700 2.800-7.500 7.500-.8-4.700-2.800-6.700-7.500-7.500C8.200 9.200 10.200 7.200 11 2.500z"/><path d="M19 16.500v4M17 18.500h4"/></symbol><symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.300 4.200 2.700 17.500A2 2 0 0 0 4.400 20.500h15.200a2 2 0 0 0 1.700-3L13.700 4.200a2 2 0 0 0-3.400 0z"/><path d="M12 9.500v4M12 17h.01"/></symbol><symbol id="i-flower" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 9.800C10 7 10.200 4 12 3c1.800 1 2 4 0 6.800zM14.200 12c2.800-2 5.800-1.800 6.800 0-1 1.800-4 2-6.800 0zM12 14.200c2 2.800 1.800 5.800 0 6.800-1.800-1-2-4 0-6.800zM9.800 12C7 14 4 13.800 3 12c1-1.800 4-2 6.800 0z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.500 3.500 9.500A4.500 4.500 0 0 1 12 7.500a4.500 4.500 0 0 1 8.500 2c0 6-8.500 11-8.500 11z"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/><path d="M17 3.500v3M15.500 5h3"/></symbol><symbol id="i-circlehalf" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></symbol><symbol id="i-factory" viewBox="0 0 24 24"><path d="M3 21V10l6 3.500V10l6 3.500V4h6v17z"/><path d="M8 17h1M13 17h1M18 17h1"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><rect x="2" y="6" width="12" height="10" rx="2.500"/><path d="M14 9.500h4l3 3.500v3h-7"/><circle cx="7" cy="17.500" r="2"/><circle cx="17" cy="17.500" r="2"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3.500h9l4 4V19a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 19V5A1.500 1.500 0 0 1 6 3.500z"/><path d="M8 11h8M8 15h5"/></symbol></defs></svg>
 
 <header>
   <div class="brand">
-    <div class="brand-badge">NEKO OPS 🐾</div>
+    <div class="brand-badge"><svg class="ico" aria-hidden="true"><use href="#i-cat"/></svg>NEKO OPS</div>
     <div>
       <h1>NekoOps Copilot</h1>
       <span>Asistente de Pedidos · Trello · HelpDesk · PrestaShop</span>
@@ -527,31 +676,31 @@
 
   <div class="clocks">
     <div class="clock-pill" title="Horario operativo de Trello y automatizaciones">
-      🇪🇸 España (Trello): <strong id="clock-es">--:--</strong>
+      <span class="flag">ES</span> España (Trello): <strong id="clock-es">--:--</strong>
     </div>
     <div class="clock-pill">
-      🇦🇷 Argentina: <strong id="clock-ar">--:--</strong>
+      <span class="flag">AR</span> Argentina: <strong id="clock-ar">--:--</strong>
     </div>
     <div class="clock-pill" id="next-workday-pill">
-      📅 Próximo hábil: <strong id="next-workday">--</strong>
+      <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg> Próximo hábil: <strong id="next-workday">--</strong>
     </div>
   </div>
 
   <div class="header-actions">
     <div class="theme-switcher" title="Cambiar tema">
-      <button class="theme-btn active" data-set-theme="pastel">🌸 Pastel</button>
-      <button class="theme-btn" data-set-theme="burgundy">🍷 Vino</button>
-      <button class="theme-btn" data-set-theme="blue">🌌 Azul</button>
-      <button class="theme-btn" data-set-theme="oled">🖤 OLED</button>
+      <button class="theme-btn active" data-set-theme="pastel"><svg class="ico" aria-hidden="true"><use href="#i-flower"/></svg> Pastel</button>
+      <button class="theme-btn" data-set-theme="burgundy"><svg class="ico" aria-hidden="true"><use href="#i-heart"/></svg> Vino</button>
+      <button class="theme-btn" data-set-theme="blue"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg> Azul</button>
+      <button class="theme-btn" data-set-theme="oled"><svg class="ico" aria-hidden="true"><use href="#i-circlehalf"/></svg> OLED</button>
     </div>
-    <button class="btn" id="btn-open-api">🔑 API Gemini</button>
+    <button class="btn" id="btn-open-api"><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg> API Gemini</button>
   </div>
 </header>
 
 <nav class="tabs">
-  <button class="tab-btn active" data-tab="copilot">⚡ Copiloto de Pedidos</button>
-  <button class="tab-btn" data-tab="guides">📚 Base de Guías (<span id="guides-count">0</span>)</button>
-  <button class="tab-btn" data-tab="history">🗂️ Bitácora del Turno (<span id="history-count">0</span>)</button>
+  <button class="tab-btn active" data-tab="copilot"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg> Copiloto de Pedidos</button>
+  <button class="tab-btn" data-tab="guides"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg> Base de Guías (<span id="guides-count">0</span>)</button>
+  <button class="tab-btn" data-tab="history"><svg class="ico" aria-hidden="true"><use href="#i-log"/></svg> Bitácora del Turno (<span id="history-count">0</span>)</button>
 </nav>
 
 <main>
@@ -561,15 +710,15 @@
       <!-- IZQUIERDA: ENTRADA -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title">📥 1. Capturas, Mensaje o Consulta</div>
+          <div class="card-title"><svg class="ico" aria-hidden="true"><use href="#i-inbox"/></svg> 1. Capturas, Mensaje o Consulta</div>
           <div style="display:flex; gap:6px;">
-            <button class="btn" id="btn-demo" title="Cargar ejemplo real de pedido">🎮 Modo Demo</button>
-            <button class="btn btn-danger" id="btn-clear">🧹 Limpiar</button>
+            <button class="btn" id="btn-demo" title="Cargar ejemplo real de pedido"><svg class="ico" aria-hidden="true"><use href="#i-gamepad"/></svg> Modo Demo</button>
+            <button class="btn btn-danger" id="btn-clear"><svg class="ico" aria-hidden="true"><use href="#i-sweep"/></svg> Limpiar</button>
           </div>
         </div>
 
         <div class="paste-zone" id="paste-zone" tabindex="0">
-          <p>📋 Pegá tus capturas aquí con <strong>Ctrl + V</strong> (Trello, HelpDesk, Proforma/PDF)</p>
+          <p><svg class="ico big" aria-hidden="true"><use href="#i-paste"/></svg>Pegá tus capturas aquí con <strong>Ctrl + V</strong> (Trello, HelpDesk, Proforma/PDF)</p>
           <small>También podés arrastrar imágenes o hacer clic para seleccionar archivos</small>
           <input type="file" id="file-input" accept="image/*" multiple hidden />
         </div>
@@ -580,21 +729,21 @@
           <div>
             <label for="quick-scenario">Situación rápida (opcional)</label>
             <select id="quick-scenario">
-              <option value="auto">✨ Detectar automáticamente</option>
+              <option value="auto">Detectar automáticamente</option>
               <option value="nuevo_pedido">🆕 Nuevo pedido / Confirmación proveedor</option>
-              <option value="proforma">🧾 Revisar Proforma / Albarán (MDF sin IVA)</option>
-              <option value="tracking">🚚 Cargar tracking / En tránsito / Error seguimiento</option>
-              <option value="recogida">📦 Organizar recogida (Integromat / Web agencia)</option>
+              <option value="proforma">Revisar Proforma / Albarán (MDF sin IVA)</option>
+              <option value="tracking">Cargar tracking / En tránsito / Error seguimiento</option>
+              <option value="recogida">Organizar recogida (Integromat / Web agencia)</option>
               <option value="demora">⏳ Demora / Plazo máximo vencido (Nuevo plazo)</option>
               <option value="devolucion">↩️ Devolución / Recogida en cliente (Genei / CEVA)</option>
-              <option value="incidencia">⚠️ Incidencia / Rotura / Extravío / Claim</option>
-              <option value="duda_guia">❓ Pregunta libre sobre procedimientos o guías</option>
+              <option value="incidencia">Incidencia / Rotura / Extravío / Claim</option>
+              <option value="duda_guia">Pregunta libre sobre procedimientos o guías</option>
             </select>
           </div>
           <div>
             <label for="active-guide-select">Guía prioritaria a consultar</label>
             <select id="active-guide-select">
-              <option value="auto">🤖 Auto-seleccionar según captura/texto</option>
+              <option value="auto">Auto-seleccionar según captura/texto</option>
             </select>
           </div>
         </div>
@@ -608,25 +757,25 @@
         </div>
 
         <button class="btn btn-primary" id="btn-analyze" style="width:100%; justify-content:center; padding:12px; font-size:14px;">
-          ✨ Analizar y Generar Pasos + Respuestas
+          <svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg> Analizar y Generar Pasos + Respuestas
         </button>
       </div>
 
       <!-- DERECHA: RESULTADOS -->
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🧭 2. Guía de Acción y Textos Listos</div>
+          <div class="card-title"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg> 2. Guía de Acción y Textos Listos</div>
           <span id="detected-badge" style="font-size:11px; font-weight:800; color:var(--accent);">Esperando consulta...</span>
         </div>
 
         <div class="alert-banner" id="weekend-alert">
-          🕒 <strong>Regla horaria activa:</strong> Trello usa hora de España. Nunca dejar vencimientos en sábado ni domingo; usar <code>+N</code> días naturales en comentarios para caer en día hábil.
+          <svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg> <strong>Regla horaria activa:</strong> Trello usa hora de España. Nunca dejar vencimientos en sábado ni domingo; usar <code>+N</code> días naturales en comentarios para caer en día hábil.
         </div>
 
         <div class="output-box">
           <div class="output-head">
-            <span class="output-label">✅ Qué tenés que hacer (Paso a paso)</span>
-            <button class="btn" onclick="copyText('out-steps')">📋 Copiar pasos</button>
+            <span class="output-label"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg> Qué tenés que hacer (Paso a paso)</span>
+            <button class="btn" onclick="copyText('out-steps')"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg> Copiar pasos</button>
           </div>
           <ul class="checklist" id="out-steps">
             <li><span>Pegá una captura de Trello/HelpDesk o escribí tu consulta y tocá <strong>Analizar</strong>.</span></li>
@@ -635,31 +784,31 @@
 
         <div class="output-box">
           <div class="output-head">
-            <span class="output-label">💬 Comentario para Trello (con +N)</span>
-            <button class="btn" onclick="copyText('out-trello-comment')">📋 Copiar</button>
+            <span class="output-label"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg> Comentario para Trello (con +N)</span>
+            <button class="btn" onclick="copyText('out-trello-comment')"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg> Copiar</button>
           </div>
           <div class="output-content output-mono" id="out-trello-comment">—</div>
         </div>
 
         <div class="output-box">
           <div class="output-head">
-            <span class="output-label">🏷️ Título Trello actualizado (MDF sin IVA / Fechas)</span>
-            <button class="btn" onclick="copyText('out-trello-title')">📋 Copiar</button>
+            <span class="output-label"><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg> Título Trello actualizado (MDF sin IVA / Fechas)</span>
+            <button class="btn" onclick="copyText('out-trello-title')"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg> Copiar</button>
           </div>
           <div class="output-content output-mono" id="out-trello-title">—</div>
         </div>
 
         <div class="output-box">
           <div class="output-head">
-            <span class="output-label">✉️ Respuesta / Nota Interna HelpDesk (Proveedor / Contacto / Facturación)</span>
-            <button class="btn" onclick="copyText('out-helpdesk')">📋 Copiar</button>
+            <span class="output-label"><svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg> Respuesta / Nota Interna HelpDesk (Proveedor / Contacto / Facturación)</span>
+            <button class="btn" onclick="copyText('out-helpdesk')"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg> Copiar</button>
           </div>
           <div class="output-content output-mono" id="out-helpdesk">—</div>
         </div>
 
         <div class="output-box" id="out-guides-used-box">
           <div class="output-head">
-            <span class="output-label">📖 Guía Consultada</span>
+            <span class="output-label"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg> Guía Consultada</span>
           </div>
           <div class="output-content" id="out-guides-used" style="font-size:12.5px; font-weight:700;">—</div>
           <div id="out-missing-guide" style="display:none; margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(220,38,38,0.12); border:1px solid var(--danger); color:var(--danger); font-size:12px; font-weight:700;"></div>
@@ -667,7 +816,7 @@
 
         <div class="output-box" style="margin-bottom:0;">
           <div class="output-head">
-            <span class="output-label">📌 Alertas de Guía y Reglas Aplicadas</span>
+            <span class="output-label"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg> Alertas de Guía y Reglas Aplicadas</span>
           </div>
           <div class="output-content" id="out-notes" style="font-size:12.5px; color:var(--text-muted);">
             Las alertas específicas del distribuidor o transporte aparecerán aquí.
@@ -682,21 +831,21 @@
     <div class="guides-layout">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">📚 Guías Guardadas</div>
+          <div class="card-title"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg> Guías Guardadas</div>
           <button class="btn btn-primary" id="btn-new-guide">+ Nueva</button>
         </div>
-        <input type="text" id="guide-search" placeholder="🔍 Buscar guía (ej: Peralba, Genei, CEX, Schenker...)" />
+        <input type="text" id="guide-search" placeholder="Buscar guía (ej: Peralba, Genei, CEX, Schenker...)" />
         <div class="guide-list" id="guide-list"></div>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title" id="editor-heading">✏️ Ver / Editar Guía</div>
+          <div class="card-title" id="editor-heading"><svg class="ico" aria-hidden="true"><use href="#i-edit"/></svg> Ver / Editar Guía</div>
           <div style="display:flex; gap:8px;">
-            <button class="btn" id="btn-export-guides" title="Descargar respaldo JSON">💾 Exportar JSON</button>
+            <button class="btn" id="btn-export-guides" title="Descargar respaldo JSON"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg> Exportar JSON</button>
             <label class="btn" style="margin:0; cursor:pointer;">
-              📂 Importar JSON
-              <input type="file" id="import-guides-input" accept=".json" hidden />
+              <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Importar archivos (PDF, Word, Excel, TXT, JSON…)
+              <input type="file" id="import-guides-input" multiple hidden />
             </label>
           </div>
         </div>
@@ -710,10 +859,10 @@
           <div>
             <label for="edit-guide-cat">Categoría</label>
             <select id="edit-guide-cat">
-              <option value="Distribuidor">🏭 Distribuidor / Marca</option>
-              <option value="Transporte">🚚 Agencia de Transporte</option>
-              <option value="Procedimiento">⚙️ Procedimiento Operativo</option>
-              <option value="Plantillas">📝 Plantillas y Reglas HelpDesk</option>
+              <option value="Distribuidor">Distribuidor / Marca</option>
+              <option value="Transporte">Agencia de Transporte</option>
+              <option value="Procedimiento">Procedimiento Operativo</option>
+              <option value="Plantillas">Plantillas y Reglas HelpDesk</option>
             </select>
           </div>
         </div>
@@ -729,8 +878,8 @@
         </div>
 
         <div style="display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap;">
-          <button class="btn btn-primary" id="btn-save-guide">💾 Guardar Guía en Memoria Local</button>
-          <button class="btn btn-danger" id="btn-delete-guide">🗑️ Eliminar esta guía</button>
+          <button class="btn btn-primary" id="btn-save-guide"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg> Guardar Guía en Memoria Local</button>
+          <button class="btn btn-danger" id="btn-delete-guide"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Eliminar esta guía</button>
         </div>
       </div>
     </div>
@@ -740,8 +889,8 @@
   <section id="tab-history" class="tab-panel">
     <div class="card">
       <div class="card-header">
-        <div class="card-title">🗂️ Pedidos y Consultas Procesadas en el Turno</div>
-        <button class="btn btn-danger" id="btn-clear-history">🗑️ Borrar historial</button>
+        <div class="card-title"><svg class="ico" aria-hidden="true"><use href="#i-log"/></svg> Pedidos y Consultas Procesadas en el Turno</div>
+        <button class="btn btn-danger" id="btn-clear-history"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Borrar historial</button>
       </div>
       <div id="history-list" style="display:flex; flex-direction:column; gap:10px;"></div>
     </div>
@@ -752,11 +901,11 @@
 <div class="modal-backdrop" id="api-modal">
   <div class="modal">
     <div class="card-header">
-      <div class="card-title">🔑 Configurar API Key de Google Gemini</div>
-      <button class="btn" id="btn-close-api">✕</button>
+      <div class="card-title"><svg class="ico" aria-hidden="true"><use href="#i-key"/></svg> Configurar API Key de Google Gemini</div>
+      <button class="btn" id="btn-close-api"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
-      Tu clave se guarda únicamente en el <code>localStorage</code> de tu navegador y se conecta directo con <strong>gemini-2.5-flash</strong> para analizar tus capturas y todas tus guías.
+      Tu clave se guarda únicamente en el <code>localStorage</code> de tu navegador y se conecta directo con Gemini (por defecto <strong>gemini-3.5-flash-lite</strong>) para analizar tus capturas y todas tus guías.
     </p>
     <div style="margin-bottom:12px;">
       <label for="api-key-input">Gemini API Key (AIza...)</label>
@@ -765,9 +914,10 @@
     <div style="margin-bottom:14px;">
       <label for="model-select">Modelo</label>
       <select id="model-select">
-        <option value="gemini-2.5-flash">gemini-2.5-flash (Recomendado: rápido + visión)</option>
-        <option value="gemini-2.5-pro">gemini-2.5-pro (Razonamiento complejo)</option>
+        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recomendado: rápido + visión)</option>
+        <option value="custom">Otro modelo (escribir nombre abajo)</option>
       </select>
+      <input type="text" id="model-custom-input" placeholder="Ej: gemini-3.5-flash" style="margin-top:8px; display:none;" />
     </div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button class="btn" id="btn-cancel-api">Cancelar</button>
@@ -777,6 +927,11 @@
 </div>
 
 <div class="toast" id="toast">Copiado al portapapeles</div>
+
+<!-- Librerías para leer PDF, Word y Excel al importar guías -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
 <script>
 // ==========================================
@@ -1101,7 +1256,7 @@ function addImageFile(file) {
     const base64 = dataUrl.split(',')[1];
     pastedImages.push({ mimeType: file.type, dataUrl, base64 });
     renderPreviews();
-    showToast('📸 Captura agregada');
+    showToast('Captura agregada');
   };
   reader.readAsDataURL(file);
 }
@@ -1113,7 +1268,7 @@ function renderPreviews() {
     div.className = 'preview-item';
     div.innerHTML = `
       <img src="${img.dataUrl}" alt="Captura ${idx + 1}" />
-      <button class="preview-remove" title="Quitar" onclick="removeImage(${idx})">✕</button>
+      <button class="preview-remove" title="Quitar" onclick="removeImage(${idx})"></button>
     `;
     previewGrid.appendChild(div);
   });
@@ -1171,11 +1326,11 @@ function renderGuideChips() {
 function renderActiveGuideSelect() {
   const sel = document.getElementById('active-guide-select');
   const current = sel.value;
-  sel.innerHTML = '<option value="auto">🤖 Usar todas las guías activas</option>';
+  sel.innerHTML = '<option value="auto">Usar todas las guías activas</option>';
   guides.forEach(g => {
     const opt = document.createElement('option');
     opt.value = g.id;
-    opt.textContent = `📌 Priorizar: ${g.title}`;
+    opt.textContent = `Priorizar: ${g.title}`;
     sel.appendChild(opt);
   });
   if (Array.from(sel.options).some(o => o.value === current)) sel.value = current;
@@ -1193,8 +1348,8 @@ function renderGuideList(filter = '') {
       item.className = 'guide-item' + (g.id === currentId ? ' active' : '');
       item.innerHTML = `
         <div>
-          <div class="guide-item-title">${g.title}</div>
-          <div class="guide-item-cat">${g.category} · ${Math.round(g.content.length / 100) / 10}k caracteres</div>
+          <div class="guide-item-title">${escapeHtml(g.title)}</div>
+          <div class="guide-item-cat">${escapeHtml(g.category)} · ${Math.round(g.content.length / 100) / 10}k caracteres</div>
         </div>
         <span>›</span>
       `;
@@ -1211,7 +1366,7 @@ function loadGuideIntoEditor(id) {
   document.getElementById('edit-guide-cat').value = g.category;
   document.getElementById('edit-guide-keywords').value = g.keywords;
   document.getElementById('edit-guide-content').value = g.content;
-  document.getElementById('editor-heading').textContent = `✏️ Editando: ${g.title}`;
+  document.getElementById('editor-heading').textContent = `Editando: ${g.title}`;
   renderGuideList(document.getElementById('guide-search').value);
 }
 
@@ -1223,7 +1378,7 @@ document.getElementById('btn-new-guide').addEventListener('click', () => {
   document.getElementById('edit-guide-cat').value = 'Distribuidor';
   document.getElementById('edit-guide-keywords').value = '';
   document.getElementById('edit-guide-content').value = '';
-  document.getElementById('editor-heading').textContent = '➕ Agregar Nueva Guía';
+  document.getElementById('editor-heading').textContent = 'Agregar Nueva Guía';
   renderGuideList();
 });
 
@@ -1235,7 +1390,7 @@ document.getElementById('btn-save-guide').addEventListener('click', () => {
   const content = document.getElementById('edit-guide-content').value.trim();
 
   if (!title || !content) {
-    showToast('⚠️ Completá el título y el contenido de la guía');
+    showToast('Completá el título y el contenido de la guía');
     return;
   }
 
@@ -1249,7 +1404,7 @@ document.getElementById('btn-save-guide').addEventListener('click', () => {
     document.getElementById('edit-guide-id').value = newId;
   }
   saveGuidesToStorage();
-  showToast('✅ Guía guardada y sumada al cerebro del copiloto');
+  showToast('Guía guardada y sumada al cerebro del copiloto');
 });
 
 document.getElementById('btn-delete-guide').addEventListener('click', () => {
@@ -1259,7 +1414,7 @@ document.getElementById('btn-delete-guide').addEventListener('click', () => {
   selectedGuideIds.delete(id);
   saveGuidesToStorage();
   document.getElementById('btn-new-guide').click();
-  showToast('🗑️ Guía eliminada');
+  showToast('Guía eliminada');
 });
 
 document.getElementById('btn-export-guides').addEventListener('click', () => {
@@ -1270,44 +1425,156 @@ document.getElementById('btn-export-guides').addEventListener('click', () => {
   a.click();
 });
 
-document.getElementById('import-guides-input').addEventListener('change', e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
+// ---------- Extracción de texto según el formato ----------
+let pdfWorkerReady = false;
+async function ensurePdfWorker() {
+  if (pdfWorkerReady) return;
+  const url = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  try {
+    // Se carga como blob para evitar problemas de CORS con el worker
+    const code = await (await fetch(url)).text();
+    pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  } catch {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = url;
+  }
+  pdfWorkerReady = true;
+}
+
+async function extractTextFromFile(file) {
+  const name = file.name.toLowerCase();
+  const ext = name.includes('.') ? name.split('.').pop() : '';
+
+  // PDF
+  if (ext === 'pdf' || file.type === 'application/pdf') {
+    if (typeof pdfjsLib === 'undefined') throw new Error('No cargó el lector de PDF (revisá tu conexión)');
+    await ensurePdfWorker();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    let out = '';
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      let pageText = '';
+      content.items.forEach(it => { pageText += it.str + (it.hasEOL ? '\n' : ' '); });
+      out += pageText.trim() + '\n\n';
+    }
+    if (out.trim().length < 20) throw new Error('PDF sin texto (parece escaneado/imagen)');
+    return out.replace(/[ \t]+\n/g, '\n').trim();
+  }
+
+  // Word
+  if (ext === 'docx') {
+    if (typeof mammoth === 'undefined') throw new Error('No cargó el lector de Word');
+    const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return res.value.trim();
+  }
+
+  // Excel / OpenDocument
+  if (['xlsx', 'xlsm', 'xls', 'ods'].includes(ext)) {
+    if (typeof XLSX === 'undefined') throw new Error('No cargó el lector de Excel');
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    return wb.SheetNames.map(n => `## Hoja: ${n}\n` + XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n\n').trim();
+  }
+
+  // HTML
+  if (ext === 'html' || ext === 'htm') {
+    const doc = new DOMParser().parseFromString(await file.text(), 'text/html');
+    doc.querySelectorAll('script,style,noscript').forEach(n => n.remove());
+    return (doc.body.innerText || doc.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // Cualquier otro: se intenta leer como texto (txt, md, csv, rtf, log, etc.)
+  const text = await file.text();
+  const bad = (text.match(/\uFFFD|\u0000/g) || []).length;
+  if (bad > text.length * 0.02) throw new Error('Formato no legible como texto');
+  return text.trim();
+}
+
+// ---------- Importación de guías ----------
+document.getElementById('import-guides-input').addEventListener('change', async e => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  if (!files.length) return;
+
+  const isJson = f => f.name.toLowerCase().endsWith('.json');
+  // Los JSON van primero para que no pisen las guías agregadas después
+  files.sort((a, b) => Number(isJson(b)) - Number(isJson(a)));
+
+  showToast('⏳ Leyendo archivos...');
+  let added = 0, jsonLoaded = 0, errors = 0, lastId = null;
+  const errorNames = [];
+
+  for (const file of files) {
     try {
-      const imported = JSON.parse(ev.target.result);
-      if (Array.isArray(imported)) {
+      if (isJson(file)) {
+        const imported = JSON.parse(await file.text());
+        if (!Array.isArray(imported)) throw new Error('JSON inválido');
         guides = imported;
         selectedGuideIds = new Set(guides.map(g => g.id));
-        saveGuidesToStorage();
-        showToast(`✅ ${guides.length} guías importadas`);
+        jsonLoaded = imported.length;
+      } else {
+        const text = await extractTextFromFile(file);
+        if (!text) throw new Error('Archivo vacío');
+        const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        const keywords = title.toLowerCase().split(/\s+/).filter(w => w.length > 2).join(', ');
+        const id = 'guide-' + Date.now() + '-' + added;
+        guides.unshift({ id, title, category: 'Procedimiento', keywords, content: text });
+        selectedGuideIds.add(id);
+        lastId = id;
+        added++;
       }
-    } catch {
-      showToast('❌ Archivo JSON inválido');
+    } catch (err) {
+      console.error(file.name, err);
+      errorNames.push(`${file.name} (${err.message})`);
+      errors++;
     }
-  };
-  reader.readAsText(file);
+  }
+
+  try {
+    saveGuidesToStorage();
+  } catch (err) {
+    showToast('No hay espacio en el navegador: exportá un JSON de respaldo y borrá guías viejas');
+    return;
+  }
+  if (lastId) loadGuideIntoEditor(lastId);
+
+  const msgs = [];
+  if (jsonLoaded) msgs.push(`${jsonLoaded} guías importadas desde JSON`);
+  if (added) msgs.push(`${added} guía${added > 1 ? 's' : ''} creada${added > 1 ? 's' : ''} (revisá categoría y palabras clave)`);
+  if (errors) msgs.push(`${errors} con error: ${errorNames.join('; ')}`);
+  showToast((errors && !added && !jsonLoaded ? '' : '') + msgs.join(' · '));
 });
 
 // ==========================================
 // 7. MOTOR DE ANÁLISIS CON GEMINI API
 // ==========================================
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+// Modelos dados de baja por Google: si quedaron guardados en el navegador, se reemplazan.
+const DEPRECATED_MODELS = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro'];
+
+function getSavedModel() {
+  const saved = localStorage.getItem('nekoops_model');
+  if (!saved || DEPRECATED_MODELS.includes(saved)) {
+    localStorage.setItem('nekoops_model', DEFAULT_MODEL);
+    return DEFAULT_MODEL;
+  }
+  return saved;
+}
+
 async function analyzeWithGemini() {
   const apiKey = localStorage.getItem('nekoops_api_key');
-  const model = localStorage.getItem('nekoops_model') || 'gemini-2.5-flash';
+  const model = getSavedModel();
   const userPrompt = document.getElementById('user-prompt').value.trim();
   const scenario = document.getElementById('quick-scenario').value;
   const priorityGuideId = document.getElementById('active-guide-select').value;
 
   if (!apiKey) {
     document.getElementById('api-modal').classList.add('open');
-    showToast('🔑 Configurá tu API Key de Gemini primero');
+    showToast('Configurá tu API Key de Gemini primero');
     return;
   }
 
   if (!userPrompt && pastedImages.length === 0) {
-    showToast('⚠️ Pegá una captura o escribí tu consulta');
+    showToast('Pegá una captura o escribí tu consulta');
     return;
   }
 
@@ -1394,7 +1661,11 @@ DEVUELVE EXCLUSIVAMENTE UN OBJETO JSON VÁLIDO (sin markdown ni bloques \`\`\`js
 
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.error?.message || 'Error al conectar con Gemini API');
+      const apiMsg = data.error?.message || 'Error al conectar con Gemini API';
+      if (/no longer available|not found|not supported/i.test(apiMsg)) {
+        throw new Error('Modelo no disponible. Abrí "API Gemini" y elegí otro modelo. (' + apiMsg.slice(0, 120) + ')');
+      }
+      throw new Error(apiMsg);
     }
 
     const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
@@ -1408,13 +1679,13 @@ DEVUELVE EXCLUSIVAMENTE UN OBJETO JSON VÁLIDO (sin markdown ni bloques \`\`\`js
       helpdesk_message: parsed.helpdesk_message
     });
     saveHistoryToStorage();
-    showToast('✨ Análisis completado');
+    showToast('Análisis completado');
   } catch (err) {
     console.error(err);
-    showToast('❌ ' + err.message);
+    showToast('' + err.message);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '✨ Analizar y Generar Pasos + Respuestas';
+    btn.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg> Analizar y Generar Pasos + Respuestas';
   }
 }
 
@@ -1437,7 +1708,7 @@ function renderResults(res) {
   const missingEl = document.getElementById('out-missing-guide');
   if (res.missing_guide_alert && res.missing_guide_alert.trim()) {
     missingEl.style.display = 'block';
-    missingEl.textContent = '⚠️ Falta guía: ' + res.missing_guide_alert.trim() + ' — Cargala en "Base de Guías" para que la lea.';
+    missingEl.textContent = 'Falta guía: ' + res.missing_guide_alert.trim() + ' — Cargala en "Base de Guías" para que la lea.';
   } else {
     missingEl.style.display = 'none';
     missingEl.textContent = '';
@@ -1471,7 +1742,7 @@ document.getElementById('btn-demo').addEventListener('click', () => {
     helpdesk_message: 'No requiere respuesta al proveedor (cerrar conversación #2097319 como Closed para no saturar bandeja).',
     guide_alerts: 'Regla general de Proformas y Tablero ALL: anotar siempre el importe neto SIN IVA en el título, no responder "Gracias" a proveedores y posponer con +3 en viernes para caer en lunes.'
   });
-  showToast('🎮 Ejemplo cargado');
+  showToast('Ejemplo cargado');
 });
 
 document.getElementById('btn-clear').addEventListener('click', () => {
@@ -1479,7 +1750,7 @@ document.getElementById('btn-clear').addEventListener('click', () => {
   renderPreviews();
   document.getElementById('user-prompt').value = '';
   document.getElementById('quick-scenario').value = 'auto';
-  showToast('🧹 Formulario limpio');
+  showToast('Formulario limpio');
 });
 
 function renderHistory() {
@@ -1495,7 +1766,7 @@ function renderHistory() {
     div.style.marginBottom = '0';
     div.innerHTML = `
       <div class="output-head">
-        <span class="output-label">🕒 ${escapeHtml(h.time)} — ${escapeHtml(h.summary)}</span>
+        <span class="output-label"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg> ${escapeHtml(h.time)} — ${escapeHtml(h.summary)}</span>
       </div>
       <div style="font-size:12.5px; margin-bottom:4px;"><strong>Trello:</strong> ${escapeHtml(h.trello_comment || '—')}</div>
       <div style="font-size:12.5px; color:var(--text-muted);"><strong>HelpDesk:</strong> ${escapeHtml(h.helpdesk_message || '—')}</div>
@@ -1507,33 +1778,50 @@ function renderHistory() {
 document.getElementById('btn-clear-history').addEventListener('click', () => {
   historyLog = [];
   saveHistoryToStorage();
-  showToast('🗑️ Bitácora limpia');
+  showToast('Bitácora limpia');
 });
 
 // Modal API
 const apiModal = document.getElementById('api-modal');
 document.getElementById('btn-open-api').addEventListener('click', () => {
   document.getElementById('api-key-input').value = localStorage.getItem('nekoops_api_key') || '';
-  document.getElementById('model-select').value = localStorage.getItem('nekoops_model') || 'gemini-2.5-flash';
+  const savedModel = getSavedModel();
+  const sel = document.getElementById('model-select');
+  const customInput = document.getElementById('model-custom-input');
+  if (Array.from(sel.options).some(o => o.value === savedModel && o.value !== 'custom')) {
+    sel.value = savedModel;
+    customInput.value = '';
+    customInput.style.display = 'none';
+  } else {
+    sel.value = 'custom';
+    customInput.value = savedModel;
+    customInput.style.display = 'block';
+  }
   apiModal.classList.add('open');
+});
+document.getElementById('model-select').addEventListener('change', e => {
+  document.getElementById('model-custom-input').style.display = e.target.value === 'custom' ? 'block' : 'none';
 });
 ['btn-close-api', 'btn-cancel-api'].forEach(id => {
   document.getElementById(id).addEventListener('click', () => apiModal.classList.remove('open'));
 });
 document.getElementById('btn-save-api').addEventListener('click', () => {
   const key = document.getElementById('api-key-input').value.trim();
-  const model = document.getElementById('model-select').value;
+  let model = document.getElementById('model-select').value;
+  if (model === 'custom') {
+    model = document.getElementById('model-custom-input').value.trim().replace(/^models\//, '') || DEFAULT_MODEL;
+  }
   localStorage.setItem('nekoops_api_key', key);
   localStorage.setItem('nekoops_model', model);
   apiModal.classList.remove('open');
-  showToast('🔑 Configuración de API guardada');
+  showToast('Configuración de API guardada');
 });
 
 // Utilidades
 function copyText(elementId) {
   const el = document.getElementById(elementId);
   const text = el.innerText.trim();
-  navigator.clipboard.writeText(text).then(() => showToast('📋 Copiado al portapapeles'));
+  navigator.clipboard.writeText(text).then(() => showToast('Copiado al portapapeles'));
 }
 
 function showToast(msg) {
