@@ -696,6 +696,19 @@ textarea{font-family:var(--font-sans)}
 .import-row.dup{opacity:.8;border-style:dashed;border-color:var(--warning);background:rgba(217,119,6,.07)}
 .import-row.dup input[type="checkbox"]{opacity:.35;cursor:not-allowed;border-color:var(--warning)}
 .badge.dup{background:rgba(217,119,6,.16);color:var(--warning);border-color:rgba(217,119,6,.5)}
+
+/* detector de guías repetidas ya guardadas */
+.dd-group{border:1.5px solid var(--warning);border-radius:16px;padding:10px 12px;background:rgba(217,119,6,.07);display:flex;flex-direction:column;gap:8px}
+.dd-head{font-size:11.5px;font-weight:700;color:var(--warning)}
+.dd-row{display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:center;padding:8px 10px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.dd-row.keep{border-color:var(--success)}
+.dd-row.del{border-color:var(--danger);background:rgba(220,38,38,.07)}
+.dd-row input[type="radio"]{accent-color:var(--success);width:16px;height:16px;cursor:pointer}
+.dd-title{font-size:13px;font-weight:700}
+.dd-meta{font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted)}
+.badge.keep{background:rgba(22,163,74,.14);color:var(--success);border-color:rgba(22,163,74,.45)}
+.badge.del{background:rgba(220,38,38,.12);color:var(--danger);border-color:rgba(220,38,38,.45)}
+#btn-find-dups.has-dups{border-color:var(--warning);color:var(--warning)}
 </style>
 </head>
 <body>
@@ -878,6 +891,7 @@ textarea{font-family:var(--font-sans)}
         <div class="card-header">
           <div class="card-title" id="editor-heading"><svg class="ico" aria-hidden="true"><use href="#i-edit"/></svg> Ver / Editar Guía</div>
           <div style="display:flex; gap:8px;">
+            <button class="btn" id="btn-find-dups" title="Buscar guías repetidas ya guardadas"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> <span id="dups-btn-label">Detectar repetidas</span></button>
             <button class="btn" id="btn-export-guides" title="Descargar respaldo JSON"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg> Exportar JSON</button>
             <label class="btn" style="margin:0; cursor:pointer;">
               <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Importar archivos (PDF, Word, Excel, TXT, JSON…)
@@ -992,6 +1006,26 @@ textarea{font-family:var(--font-sans)}
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap;">
       <button class="btn" id="btn-import-cancel">Cancelar</button>
       <button class="btn btn-primary" id="btn-import-save"><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg> <span id="import-save-label">Guardar seleccionadas</span></button>
+    </div>
+  </div>
+</div>
+
+
+<!-- MODAL: GUÍAS REPETIDAS YA GUARDADAS -->
+<div class="modal-backdrop" id="dedupe-modal">
+  <div class="modal modal-wide">
+    <div class="card-header">
+      <div class="card-title"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Guías repetidas</div>
+      <button class="btn" id="btn-dedupe-close" title="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;" id="dedupe-intro"></p>
+    <div class="import-list" id="dedupe-list"></div>
+    <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px; flex-wrap:wrap;">
+      <button class="btn" id="btn-dedupe-undo" style="display:none;">Deshacer última eliminación</button>
+      <div style="display:flex; gap:8px; margin-left:auto; flex-wrap:wrap;">
+        <button class="btn" id="btn-dedupe-cancel">Cerrar</button>
+        <button class="btn btn-danger" id="btn-dedupe-delete"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> <span id="dedupe-delete-label">Eliminar repetidas seleccionadas</span></button>
+      </div>
     </div>
   </div>
 </div>
@@ -1278,6 +1312,7 @@ function renderGuidesUI() {
   renderGuideList();
   renderActiveGuideSelect();
   document.getElementById('guides-count').textContent = guides.length;
+  if (typeof scheduleDupBadge === 'function') scheduleDupBadge();
 }
 
 function saveGuidesToStorage() {
@@ -2297,6 +2332,158 @@ document.getElementById('btn-save-api').addEventListener('click', () => {
   showToast('Configuración de API guardada');
 });
 
+
+// ==========================================
+// DETECTOR DE GUÍAS REPETIDAS (ya guardadas) + ELIMINACIÓN
+// ==========================================
+const shingleCache = new Map();
+function shingleSet(text, k = 4) {
+  if (shingleCache.has(text)) return shingleCache.get(text);
+  const w = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  const s = new Set();
+  for (let i = 0; i + k <= w.length; i++) s.add(w.slice(i, i + k).join(' '));
+  if (shingleCache.size > 80) shingleCache.clear();
+  shingleCache.set(text, s);
+  return s;
+}
+const NEAR_DUP = 0.85;       // % de la guía más corta que ya aparece en la otra
+const NEAR_MIN_SHINGLES = 30; // evita falsos positivos con guías muy cortas
+
+function compareGuides(a, b) {
+  if (a.id && a.id === b.id) return { reason: 'mismo identificador', pct: 100 };
+  const c1 = normKey(a.content), c2 = normKey(b.content);
+  if (c1 && c1 === c2) return { reason: 'mismo contenido', pct: 100 };
+  const t1 = normKey(a.title), t2 = normKey(b.title);
+  if (t1 && t1 === t2) return { reason: 'mismo nombre', pct: 100 };
+  const sa = shingleSet(a.content), sb = shingleSet(b.content);
+  const [small, big] = sa.size <= sb.size ? [sa, sb] : [sb, sa];
+  if (small.size >= NEAR_MIN_SHINGLES) {
+    let hit = 0;
+    for (const x of small) if (big.has(x)) hit++;
+    const ratio = hit / small.size;
+    if (ratio >= NEAR_DUP) return { reason: 'contenido casi igual (' + Math.round(ratio * 100) + '% de la más corta ya está en la otra)', pct: Math.round(ratio * 100) };
+  }
+  return null;
+}
+
+function findDuplicateGroups() {
+  const n = guides.length, parent = guides.map((_, i) => i);
+  const find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+  const reasons = new Map();
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const r = compareGuides(guides[i], guides[j]);
+    if (r) { parent[find(j)] = find(i); reasons.set(i + '-' + j, r.reason); }
+  }
+  const groups = new Map();
+  guides.forEach((g, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); });
+  return [...groups.values()].filter(m => m.length > 1).map(members => {
+    // se conserva la más completa (más contenido); si empatan, la que estaba primero
+    const keep = members.slice().sort((x, y) => guides[y].content.length - guides[x].content.length || x - y)[0];
+    const why = new Set();
+    members.forEach(a => members.forEach(b => { if (a < b && reasons.has(a + '-' + b)) why.add(reasons.get(a + '-' + b)); }));
+    return { members: members.map(i => guides[i].id), keep: guides[keep].id, why: [...why] };
+  });
+}
+
+let dedupeState = [];       // [{ members:[ids], keep:id, why:[...] }]
+let lastDedupeBackup = null;
+
+function updateDupBadge() {
+  const btn = document.getElementById('btn-find-dups'), lab = document.getElementById('dups-btn-label');
+  if (!btn || !lab) return 0;
+  let extra = 0;
+  try { extra = findDuplicateGroups().reduce((s, g) => s + g.members.length - 1, 0); } catch (e) { console.warn(e); }
+  lab.textContent = extra ? `Detectar repetidas (${extra})` : 'Detectar repetidas';
+  btn.classList.toggle('has-dups', extra > 0);
+  return extra;
+}
+let dupBadgeTimer = null;
+function scheduleDupBadge() { clearTimeout(dupBadgeTimer); dupBadgeTimer = setTimeout(updateDupBadge, 350); }
+
+function renderDedupeModal() {
+  const list = document.getElementById('dedupe-list');
+  const intro = document.getElementById('dedupe-intro');
+  list.innerHTML = '';
+  const byId = id => guides.find(g => g.id === id);
+  if (!dedupeState.length) {
+    intro.textContent = 'No se encontraron guías repetidas. Se revisa mismo nombre, mismo contenido, mismo identificador y contenido casi igual.';
+  } else {
+    const total = dedupeState.reduce((s, g) => s + g.members.length - 1, 0);
+    intro.textContent = `Se encontraron ${dedupeState.length} grupo${dedupeState.length > 1 ? 's' : ''} con ${total} guía${total > 1 ? 's' : ''} repetida${total > 1 ? 's' : ''}. En cada grupo se conserva la marcada con el círculo (por defecto, la más completa); las demás se eliminan. Elegí otra si preferís conservar una distinta.`;
+  }
+  dedupeState.forEach((grp, gi) => {
+    const box = document.createElement('div'); box.className = 'dd-group';
+    const head = document.createElement('div'); head.className = 'dd-head';
+    head.textContent = 'Motivo: ' + (grp.why.join('; ') || 'repetida');
+    box.appendChild(head);
+    grp.members.forEach(id => {
+      const g = byId(id); if (!g) return;
+      const isKeep = grp.keep === id;
+      const row = document.createElement('div'); row.className = 'dd-row ' + (isKeep ? 'keep' : 'del');
+      const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'dd-keep-' + gi; radio.checked = isKeep;
+      radio.title = 'Conservar esta guía';
+      radio.addEventListener('change', () => { grp.keep = id; renderDedupeModal(); });
+      const badge = document.createElement('span'); badge.className = 'badge ' + (isKeep ? 'keep' : 'del');
+      badge.textContent = isKeep ? 'Se conserva' : 'Se elimina';
+      const main = document.createElement('div');
+      const t = document.createElement('div'); t.className = 'dd-title'; t.textContent = g.title;
+      const m = document.createElement('div'); m.className = 'dd-meta';
+      m.textContent = `${g.category} · ${Math.round(g.content.length / 100) / 10}k caracteres`;
+      main.append(t, m);
+      row.append(radio, badge, main);
+      box.appendChild(row);
+    });
+    list.appendChild(box);
+  });
+  const toDelete = dedupeState.reduce((s, g) => s + g.members.length - 1, 0);
+  const del = document.getElementById('btn-dedupe-delete');
+  del.disabled = toDelete === 0;
+  del.style.display = toDelete ? '' : 'none';
+  document.getElementById('dedupe-delete-label').textContent = toDelete ? `Eliminar ${toDelete} repetida${toDelete > 1 ? 's' : ''}` : 'Eliminar repetidas seleccionadas';
+  document.getElementById('btn-dedupe-undo').style.display = lastDedupeBackup ? '' : 'none';
+}
+
+function openDedupeModal() {
+  dedupeState = findDuplicateGroups();
+  renderDedupeModal();
+  document.getElementById('dedupe-modal').classList.add('open');
+}
+function closeDedupeModal() { document.getElementById('dedupe-modal').classList.remove('open'); }
+
+document.getElementById('btn-find-dups').addEventListener('click', openDedupeModal);
+document.getElementById('btn-dedupe-close').addEventListener('click', closeDedupeModal);
+document.getElementById('btn-dedupe-cancel').addEventListener('click', closeDedupeModal);
+
+document.getElementById('btn-dedupe-delete').addEventListener('click', async () => {
+  const removeIds = new Set();
+  dedupeState.forEach(grp => grp.members.forEach(id => { if (id !== grp.keep) removeIds.add(id); }));
+  if (!removeIds.size) return;
+  const names = guides.filter(g => removeIds.has(g.id)).map(g => '• ' + g.title).join('\n');
+  if (!confirm(`Se van a eliminar ${removeIds.size} guía(s) repetida(s):\n\n${names}\n\n¿Continuar? (podés deshacerlo enseguida)`)) return;
+  lastDedupeBackup = { guides: JSON.parse(JSON.stringify(guides)), sel: [...selectedGuideIds] };
+  const editingId = document.getElementById('edit-guide-id').value;
+  guides = guides.filter(g => !removeIds.has(g.id));
+  removeIds.forEach(id => selectedGuideIds.delete(id));
+  await saveGuidesToStorage();
+  if (removeIds.has(editingId)) document.getElementById('btn-new-guide').click();
+  dedupeState = findDuplicateGroups();
+  renderDedupeModal();
+  showToast(`Se eliminaron ${removeIds.size} guía(s) repetida(s)`);
+  if (!dedupeState.length) closeDedupeModal();
+});
+
+document.getElementById('btn-dedupe-undo').addEventListener('click', async () => {
+  if (!lastDedupeBackup) return;
+  guides = lastDedupeBackup.guides;
+  selectedGuideIds = new Set(lastDedupeBackup.sel);
+  lastDedupeBackup = null;
+  await saveGuidesToStorage();
+  dedupeState = findDuplicateGroups();
+  renderDedupeModal();
+  showToast('Se restauraron las guías eliminadas');
+});
+
 // Utilidades
 function copyText(elementId) {
   const el = document.getElementById(elementId);
@@ -2325,6 +2512,8 @@ saveHistoryToStorage();
 initGuides().then(() => {
   renderGuidesUI();
   if (guides.length) loadGuideIntoEditor(guides[0].id);
+  const extra = updateDupBadge();
+  if (extra) showToast(`Se detectaron ${extra} guía(s) repetida(s): tocá "Detectar repetidas"`);
 });
 </script>
 </body>
